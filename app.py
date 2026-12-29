@@ -1,14 +1,16 @@
 import re
+from io import BytesIO
+
 import streamlit as st
+from docx import Document
+from pypdf import PdfReader
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 st.set_page_config(page_title="CareerMatch AI", page_icon="🧭", layout="wide")
 
-# DEMO-ONLY LOGIN
-# For a real deployment, store credentials in Streamlit secrets and use
-# hashed passwords or an authentication provider. These demo credentials
-# are visible in this public source code and must not be reused elsewhere.
+# DEMO-ONLY LOGIN. Credentials in a public repository are visible to everyone.
+# Use Streamlit secrets plus a secure authentication provider for production.
 DEMO_USERNAME = "shery"
 DEMO_PASSWORD = "shery111"
 
@@ -60,11 +62,38 @@ ALIASES = {
     "restful api": "rest api",
 }
 
+
+def extract_pdf_text(file_bytes):
+    reader = PdfReader(BytesIO(file_bytes))
+    pages = [page.extract_text() or "" for page in reader.pages]
+    return "\n".join(pages).strip()
+
+
+def extract_docx_text(file_bytes):
+    document = Document(BytesIO(file_bytes))
+    parts = [paragraph.text for paragraph in document.paragraphs]
+    for table in document.tables:
+        for row in table.rows:
+            parts.append(" ".join(cell.text for cell in row.cells))
+    return "\n".join(part for part in parts if part.strip()).strip()
+
+
+def extract_cv_file(uploaded_file):
+    data = uploaded_file.getvalue()
+    extension = uploaded_file.name.lower().rsplit(".", 1)[-1]
+    if extension == "pdf":
+        return extract_pdf_text(data)
+    if extension == "docx":
+        return extract_docx_text(data)
+    raise ValueError("Please upload a PDF or Word document (.docx).")
+
+
 def normalize_text(text):
     text = text.lower()
     text = text.replace("c++", "cplusplus").replace("c#", "csharp")
-    text = re.sub(r"[^a-z0-9+#.\s-]", " ", text)
-    return re.sub(r"\s+", " ", text).strip()
+    text = re.sub(r"[^a-z0-9+#.\\s-]", " ", text)
+    return re.sub(r"\\s+", " ", text).strip()
+
 
 def extract_skills(text):
     normalized = normalize_text(text)
@@ -81,6 +110,7 @@ def extract_skills(text):
             found.add(canonical)
 
     return sorted(found)
+
 
 def analyze(cv, job):
     cv_clean = normalize_text(cv)
@@ -99,8 +129,6 @@ def analyze(cv, job):
     matched = sorted(cv_skills & job_skills)
     missing = sorted(job_skills - cv_skills)
 
-    # If the job description contains recognized skills, measure their coverage.
-    # Otherwise, use text similarity rather than dividing by zero.
     coverage = len(matched) / len(job_skills) if job_skills else similarity
     score = 100 * (0.55 * similarity + 0.45 * coverage)
 
@@ -114,27 +142,56 @@ def analyze(cv, job):
         round(coverage * 100, 1),
     )
 
+
 st.title("🧭 CareerMatch AI")
 st.subheader("Explainable CV–Job Matching Assistant")
 st.write(
-    "Compare a CV with a job description, identify matched skills, "
-    "and discover skill gaps."
+    "Upload your CV as a PDF or Word document, or paste its text. "
+    "Then compare it with a job description to identify matching skills and skill gaps."
 )
-st.info("Demo version: use fictional/sample CV text. Do not upload sensitive personal information.")
+st.info("Demo version: use fictional/sample CV text. Avoid uploading sensitive personal information.")
 
 left, right = st.columns(2)
+
 with left:
-    cv = st.text_area(
-        "Paste CV text",
-        height=260,
+    st.markdown("#### Your CV")
+    uploaded_cv = st.file_uploader(
+        "Upload CV (PDF or Word .docx)",
+        type=["pdf", "docx"],
+        help="PDF and modern Word (.docx) files are supported. Scanned PDFs may need OCR."
+    )
+    pasted_cv = st.text_area(
+        "Or paste CV text",
+        height=190,
         placeholder="Example: Python, SQL, pandas, machine learning, data analysis..."
     )
+
 with right:
+    st.markdown("#### Job description")
     job = st.text_area(
         "Paste job description",
         height=260,
         placeholder="Example: We need Python, SQL, pandas and data visualization..."
     )
+
+cv = pasted_cv.strip()
+if uploaded_cv is not None:
+    try:
+        extracted_cv = extract_cv_file(uploaded_cv)
+        if extracted_cv:
+            cv = extracted_cv
+            st.success(f"CV text extracted from {uploaded_cv.name}.")
+            with st.expander("Preview extracted CV text"):
+                st.text(extracted_cv[:12000])
+        else:
+            st.warning(
+                "No readable text was found in this file. If it is a scanned PDF, "
+                "please use a text-based PDF or paste the CV text manually."
+            )
+            cv = ""
+    except Exception as error:
+        st.error(f"Could not read the uploaded CV: {error}")
+        cv = ""
 
 if st.button(
     "Analyze match",
@@ -180,10 +237,10 @@ if st.button(
             "This score is an educational text-similarity indicator, not a hiring probability "
             "or an automated hiring recommendation. Human review is essential."
         )
-    except ValueError as e:
-        st.error(f"Please provide enough meaningful text in both boxes. Details: {e}")
-    except Exception as e:
-        st.error(f"Could not analyze the text: {e}")
+    except ValueError as error:
+        st.error(f"Please provide enough meaningful text in both boxes. Details: {error}")
+    except Exception as error:
+        st.error(f"Could not analyze the text: {error}")
 
 with st.expander("About this project"):
     st.write(
