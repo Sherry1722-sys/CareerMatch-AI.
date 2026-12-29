@@ -116,9 +116,20 @@ def score_job(cv_text, job):
 
 def render_job(job, score, matched, missing):
     with st.container(border=True):
-        st.subheader(job["title"])
-        st.caption(job["category"] + " · " + job["level"])
+        top, save_col = st.columns([5, 1])
+        with top:
+            st.subheader(job["title"])
+            st.caption(job["category"] + " · " + job["level"])
+        with save_col:
+            saved = job["title"] in st.session_state.saved_jobs
+            if st.button("★ Saved" if saved else "☆ Save", key="save_" + re.sub(r"[^a-z0-9]+", "_", job["title"].lower())):
+                if saved:
+                    st.session_state.saved_jobs.remove(job["title"])
+                else:
+                    st.session_state.saved_jobs.append(job["title"])
+                st.rerun()
         st.metric("CV match estimate", str(score) + "%")
+        st.progress(int(score), text="Estimated skill alignment")
         st.write(job["description"])
         st.write("**Skills matched:** " + (", ".join(matched) if matched else "None detected yet"))
         st.write("**Skills to build:** " + (", ".join(missing) if missing else "No listed skill gaps"))
@@ -126,7 +137,7 @@ def render_job(job, score, matched, missing):
 
 with st.sidebar:
     st.title("🧭 CareerMatch AI")
-    page = st.radio("Navigation", ["Dashboard", "Find Jobs", "CV Analyzer", "AI Career Coach", "Skills Guide", "About"], index=0)
+    page = st.radio("Navigation", ["Dashboard", "Find Jobs", "Saved Jobs", "CV Analyzer", "AI Career Coach", "Skills Guide", "About"], index=0)
     coach_language = st.selectbox("Coach language", ["English", "Urdu", "Pashto"], key="coach_language")
     st.divider()
     st.success("Demo session active")
@@ -144,6 +155,8 @@ if "cv_text" not in st.session_state:
     st.session_state.cv_text = ""
 if "cv_name" not in st.session_state:
     st.session_state.cv_name = ""
+if "saved_jobs" not in st.session_state:
+    st.session_state.saved_jobs = []
 
 def cv_uploader():
     uploaded = st.file_uploader("Upload your CV", type=["pdf","docx","png","jpg","jpeg"], key="cv_upload", help="PDF, Word DOCX, PNG or JPG. Clear images work best for OCR.")
@@ -257,10 +270,11 @@ if page == "Dashboard":
       </div>
     </section>
     """, unsafe_allow_html=True)
-    a, b, c = st.columns(3)
+    a, b, c, d = st.columns(4)
     a.metric("Sample job roles", len(JOBS))
     b.metric("Career categories", len(set(j["category"] for j in JOBS)))
-    c.metric("CV formats supported", "PDF · DOCX · Images")
+    c.metric("Saved roles", len(st.session_state.saved_jobs))
+    d.metric("CV status", "Uploaded" if st.session_state.cv_text else "Not uploaded")
     st.markdown("### Explore your workspace")
     one, two, three = st.columns(3)
     with one:
@@ -290,13 +304,50 @@ elif page == "Find Jobs":
         ranked.sort(key=lambda item: item[0], reverse=True)
         st.markdown("### Recommended roles")
         st.caption("Ranked using the skills found in the uploaded CV and the sample role requirements.")
-        category_filter = st.selectbox("Filter by career area", ["All areas"] + sorted(set(j["category"] for j in JOBS)))
-        filtered = [item for item in ranked if category_filter == "All areas" or item[1]["category"] == category_filter]
-        for score, job_item, matched, missing in filtered:
-            render_job(job_item, score, matched, missing)
+        filter_a, filter_b, filter_c = st.columns([2, 1, 1])
+        with filter_a:
+            search_roles = st.text_input("Search roles or skills", placeholder="e.g. Python, analyst, frontend")
+        with filter_b:
+            category_filter = st.selectbox("Career area", ["All areas"] + sorted(set(j["category"] for j in JOBS)))
+        with filter_c:
+            level_filter = st.selectbox("Experience level", ["All levels", "Entry level", "Internship"])
+        min_score = st.slider("Minimum estimated match", 0, 100, 0, 5)
+        filtered = [
+            item for item in ranked
+            if (category_filter == "All areas" or item[1]["category"] == category_filter)
+            and (level_filter == "All levels" or item[1]["level"] == level_filter)
+            and item[0] >= min_score
+            and (not search_roles or search_roles.lower() in (item[1]["title"] + " " + item[1]["description"] + " " + " ".join(item[1]["skills"])).lower())
+        ]
+        st.caption(str(len(filtered)) + " role(s) match your filters.")
+        if filtered:
+            for score, job_item, matched, missing in filtered:
+                render_job(job_item, score, matched, missing)
+        else:
+            st.info("No roles match these filters. Try a broader search or lower the minimum match.")
     else:
         st.warning("Upload a CV above to receive ranked job suggestions.")
         st.markdown("**Included sample areas:** AI & Machine Learning, Data & Analytics, Web Development, Software Development, Cloud & DevOps, Design and Cybersecurity.")
+
+elif page == "Saved Jobs":
+    st.subheader("★ Your saved roles")
+    st.write("Keep a shortlist of sample roles you want to explore or prepare for.")
+    if not st.session_state.saved_jobs:
+        st.info("You have not saved any roles yet. Open Find Jobs and select ☆ Save on a role.")
+    else:
+        for title in list(st.session_state.saved_jobs):
+            job_item = next((j for j in JOBS if j["title"] == title), None)
+            if job_item:
+                with st.container(border=True):
+                    left, right = st.columns([5, 1])
+                    left.markdown("### " + job_item["title"])
+                    left.caption(job_item["category"] + " · " + job_item["level"])
+                    left.write(job_item["description"])
+                    with right:
+                        if st.button("Remove", key="remove_" + re.sub(r"[^a-z0-9]+", "_", title.lower())):
+                            st.session_state.saved_jobs.remove(title)
+                            st.rerun()
+    st.caption("Saved roles are stored only in the current Streamlit session and may reset when the session ends.")
 
 elif page == "CV Analyzer":
     st.markdown("""
