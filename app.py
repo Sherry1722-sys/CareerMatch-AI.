@@ -169,30 +169,49 @@ def cv_uploader():
             st.rerun()
 
 if page == "Dashboard":
-    st.subheader("Career dashboard")
-    cv_uploader()
-    if st.session_state.cv_text:
-        st.markdown("### Recommended jobs for your CV")
-        ranked_dashboard = []
-        for job_item in JOBS:
-            result = score_job(st.session_state.cv_text, job_item)
-            ranked_dashboard.append((result[0], job_item, result[1], result[2]))
-        ranked_dashboard.sort(key=lambda item: item[0], reverse=True)
-        for score, job_item, matched, missing in ranked_dashboard[:5]:
-            render_job(job_item, score, matched, missing)
+    st.subheader("Welcome to your career workspace")
+    st.write("Discover career opportunities, understand your strengths, and build a practical plan for your next step.")
+    st.markdown("""
+    <style>
+    .cm-hero {
+        padding: 1.5rem 1.6rem;
+        border-radius: 18px;
+        background: linear-gradient(120deg, #10243a 0%, #174b62 55%, #176b70 100%);
+        color: white;
+        margin: 0.5rem 0 1.25rem 0;
+    }
+    .cm-hero h2 { color: white; margin: 0 0 .45rem 0; }
+    .cm-hero p { color: #e4f3f5; margin: 0; font-size: 1rem; }
+    .cm-card {
+        border: 1px solid rgba(128,128,128,.25);
+        border-radius: 14px;
+        padding: 1rem;
+        min-height: 145px;
+        background: rgba(128,128,128,.045);
+    }
+    .cm-card h3 { margin: .2rem 0 .45rem 0; font-size: 1.08rem; }
+    .cm-card p { margin: 0; opacity: .82; font-size: .92rem; }
+    </style>
+    <div class="cm-hero">
+      <h2>Build your next career move with confidence.</h2>
+      <p>Explore sample roles, analyze your skills, and get guidance from your AI career coach.</p>
+    </div>
+    """, unsafe_allow_html=True)
     a, b, c = st.columns(3)
     a.metric("Sample job roles", len(JOBS))
     b.metric("Career categories", len(set(j["category"] for j in JOBS)))
-    c.metric("Supported CV formats", "5")
-    st.markdown("### Start here")
-    st.write("Upload your CV in the Find Jobs or CV Analyzer section. CareerMatch will extract skills and rank the sample roles by estimated skill fit.")
-    st.markdown("### Explore career areas")
-    cols = st.columns(3)
-    for col, category in zip(cols, sorted(set(j["category"] for j in JOBS))[:3]):
-        col.markdown("**" + category + "**")
-        col.write(str(sum(1 for j in JOBS if j["category"] == category)) + " sample roles")
-    st.markdown("### How matching works")
-    st.write("The prototype detects skills in your CV, compares them with each role's listed requirements, and gives a transparent estimate based mainly on skill coverage.")
+    c.metric("CV formats supported", "PDF · DOCX · Images")
+    st.markdown("### Explore your workspace")
+    one, two, three = st.columns(3)
+    with one:
+        st.markdown('<div class="cm-card"><h3>📄 CV Analyzer</h3><p>Upload a CV, extract skills, review your strengths and identify potential skill gaps.</p></div>', unsafe_allow_html=True)
+    with two:
+        st.markdown('<div class="cm-card"><h3>💼 Find Jobs</h3><p>Compare your detected skills with sample roles and explore relevant career opportunities.</p></div>', unsafe_allow_html=True)
+    with three:
+        st.markdown('<div class="cm-card"><h3>🤖 AI Career Coach</h3><p>Ask for career direction, learning roadmaps, CV feedback and interview practice.</p></div>', unsafe_allow_html=True)
+    st.markdown("### Get started")
+    st.info("To begin, open **CV Analyzer** from the sidebar and upload your CV. Your extracted skills will then be available to Find Jobs and the AI Career Coach during this session.")
+    st.caption("CareerMatch AI is a learning prototype. Job roles are illustrative sample data, not live vacancies, and matching scores are estimates rather than hiring probabilities.")
 
 elif page == "Find Jobs":
     st.subheader("Find jobs that fit your CV")
@@ -216,7 +235,9 @@ elif page == "Find Jobs":
         st.markdown("**Included sample areas:** AI & Machine Learning, Data & Analytics, Web Development, Software Development, Cloud & DevOps, Design and Cybersecurity.")
 
 elif page == "CV Analyzer":
-    st.subheader("CV skills analyzer")
+    st.subheader("CV Analyzer")
+    st.write("Upload your CV below to extract its text, identify skills, compare your profile with a sample role, and receive actionable results.")
+    cv_uploader()
     if st.session_state.cv_text:
         skills = extract_skills(st.session_state.cv_text)
         st.metric("Recognized skills", len(skills))
