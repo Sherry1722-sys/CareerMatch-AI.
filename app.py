@@ -155,10 +155,10 @@ def analyze(cv, job):
 st.title("🧭 CareerMatch AI")
 st.subheader("Explainable CV–Job Matching Assistant")
 st.write(
-    "Upload your CV as a PDF, Word document, or image, or paste its text. "
+    "Upload your CV as a PDF, Word document, or image. "
     "Then compare it with a job description to identify matching skills and skill gaps."
 )
-st.info("Demo version: use fictional/sample CV text. Avoid uploading sensitive personal information.")
+st.info("Demo version: use a fictional/sample CV. Avoid uploading sensitive personal information.")
 
 left, right = st.columns(2)
 
@@ -169,12 +169,6 @@ with left:
         type=["pdf", "docx", "png", "jpg", "jpeg"],
         help="Supports PDF, Word (.docx), and PNG/JPG/JPEG images. Image text is read with OCR; clear, well-lit images work best."
     )
-    pasted_cv = st.text_area(
-        "Or paste CV text",
-        height=190,
-        placeholder="Example: Python, SQL, pandas, machine learning, data analysis..."
-    )
-
 with right:
     st.markdown("#### Job description")
     job = st.text_area(
@@ -183,7 +177,7 @@ with right:
         placeholder="Example: We need Python, SQL, pandas and data visualization..."
     )
 
-cv = pasted_cv.strip()
+cv = ""
 if uploaded_cv is not None:
     try:
         extracted_cv = extract_cv_file(uploaded_cv)
@@ -195,7 +189,7 @@ if uploaded_cv is not None:
         else:
             st.warning(
                 "No readable text was found in this file. For images, try a clearer, "
-                "straight, well-lit picture; for scanned PDFs, use a text-based PDF or paste the CV text manually."
+                "straight, well-lit picture; for scanned PDFs, use a text-based PDF."
             )
             cv = ""
     except Exception as error:
