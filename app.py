@@ -10,7 +10,7 @@ import pytesseract
 st.set_page_config(page_title="CareerMatch AI", page_icon="🧭", layout="wide")
 
 DEMO_USERNAME = "shery"
-DEMO_PASSWORD = "shery"
+DEMO_PASSWORD = "shery111"
 
 if "authenticated" not in st.session_state:
     st.session_state.authenticated = False
