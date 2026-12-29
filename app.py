@@ -6,13 +6,9 @@ from docx import Document
 from pypdf import PdfReader
 from PIL import Image
 import pytesseract
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
 
 st.set_page_config(page_title="CareerMatch AI", page_icon="🧭", layout="wide")
 
-# DEMO-ONLY LOGIN. Credentials in a public repository are visible to everyone.
-# Use Streamlit secrets plus a secure authentication provider for production.
 DEMO_USERNAME = "shery"
 DEMO_PASSWORD = "shery111"
 
@@ -20,234 +16,228 @@ if "authenticated" not in st.session_state:
     st.session_state.authenticated = False
 
 if not st.session_state.authenticated:
-    st.title("🔐 CareerMatch AI Login")
-    st.write("Sign in to access the CV–Job Matching Assistant.")
+    st.title("🧭 CareerMatch AI")
+    st.subheader("Sign in to your career workspace")
     with st.form("login_form"):
         username = st.text_input("Username")
         password = st.text_input("Password", type="password")
         submitted = st.form_submit_button("Login", type="primary", use_container_width=True)
-
     if submitted:
         if username == DEMO_USERNAME and password == DEMO_PASSWORD:
             st.session_state.authenticated = True
             st.rerun()
         else:
-            st.error("Incorrect username or password. Please try again.")
-
-    st.caption("Demo account: username shery · password shery111")
+            st.error("Incorrect username or password.")
+    st.caption("Demo account: shery / shery111. Demo-only credentials; do not reuse them elsewhere.")
     st.stop()
 
+SKILL_ALIASES = {
+    "js": "javascript", "nodejs": "node.js", "sklearn": "scikit-learn",
+    "ml": "machine learning", "powerbi": "power bi", "restful api": "rest api",
+    "natural language processing": "nlp", "github": "git/github",
+    "html5": "html", "css3": "css", "c++": "cplusplus", "c#": "csharp"
+}
+SKILLS = [
+    "python", "java", "javascript", "typescript", "sql", "pandas", "numpy",
+    "scikit-learn", "machine learning", "deep learning", "nlp", "data analysis",
+    "data visualization", "power bi", "tableau", "excel", "statistics",
+    "tensorflow", "pytorch", "flask", "fastapi", "django", "streamlit",
+    "html", "css", "react", "node.js", "git/github", "docker", "aws", "azure",
+    "linux", "rest api", "communication", "teamwork", "project management",
+    "problem solving", "leadership", "agile", "mongodb", "postgresql",
+    "mysql", "figma", "ui/ux", "testing", "cybersecurity", "networking",
+    "data structures", "algorithms", "computer vision", "llm", "prompt engineering"
+]
+
+JOBS = [
+    {"title":"Python Developer","category":"Software Development","level":"Entry level","skills":["python","sql","git/github","rest api","problem solving"],"description":"Build and maintain Python applications, write clean code, work with databases and APIs, and collaborate through Git.","tasks":"Develop Python features; connect APIs and databases; debug and test code."},
+    {"title":"Frontend Developer","category":"Web Development","level":"Entry level","skills":["html","css","javascript","react","git/github","ui/ux"],"description":"Create responsive web interfaces using HTML, CSS and JavaScript. React experience and attention to usability are useful.","tasks":"Build responsive pages; implement components; test browser layouts."},
+    {"title":"Backend Developer","category":"Web Development","level":"Entry level","skills":["python","java","sql","rest api","docker","git/github"],"description":"Develop server-side services, REST APIs and database integrations. Apply testing and version control practices.","tasks":"Create APIs; design database queries; maintain backend services."},
+    {"title":"Data Analyst","category":"Data & Analytics","level":"Entry level","skills":["python","sql","excel","statistics","data analysis","data visualization","power bi"],"description":"Analyze datasets, prepare reports and dashboards, and communicate useful findings to stakeholders.","tasks":"Clean datasets; query data; build reports and explain trends."},
+    {"title":"Machine Learning Intern","category":"AI & Machine Learning","level":"Internship","skills":["python","pandas","numpy","scikit-learn","machine learning","statistics"],"description":"Prepare data, train baseline machine-learning models, evaluate results and document experiments.","tasks":"Prepare features; train and evaluate models; document findings."},
+    {"title":"AI Engineer Intern","category":"AI & Machine Learning","level":"Internship","skills":["python","machine learning","deep learning","pytorch","tensorflow","llm"],"description":"Prototype AI solutions, experiment with neural networks or language models, and evaluate model behaviour.","tasks":"Prototype AI features; run experiments; evaluate model outputs."},
+    {"title":"NLP Assistant","category":"AI & Machine Learning","level":"Internship","skills":["python","nlp","machine learning","pandas","deep learning","llm"],"description":"Work with text datasets, language processing pipelines and introductory language-model applications.","tasks":"Clean text data; build NLP pipelines; assess model results."},
+    {"title":"Business Intelligence Intern","category":"Data & Analytics","level":"Internship","skills":["sql","excel","power bi","data analysis","data visualization","communication"],"description":"Prepare business reports and dashboards, write SQL queries and explain data insights clearly.","tasks":"Build dashboards; prepare SQL reports; present findings."},
+    {"title":"DevOps Intern","category":"Cloud & DevOps","level":"Internship","skills":["linux","docker","git/github","aws","python","networking"],"description":"Support development environments, containers, cloud workflows and basic automation.","tasks":"Work with Linux; package apps; automate repeatable tasks."},
+    {"title":"QA / Software Testing Intern","category":"Software Development","level":"Internship","skills":["testing","python","javascript","problem solving","communication","git/github"],"description":"Test software features, report reproducible defects and help improve application quality.","tasks":"Write test cases; reproduce bugs; verify fixes."},
+    {"title":"UI/UX Design Intern","category":"Design","level":"Internship","skills":["figma","ui/ux","communication","problem solving","html","css"],"description":"Create wireframes and interface prototypes, consider user journeys and collaborate with developers.","tasks":"Create wireframes; prototype screens; gather usability feedback."},
+    {"title":"Cybersecurity Intern","category":"Cybersecurity","level":"Internship","skills":["linux","networking","cybersecurity","python","problem solving"],"description":"Learn security fundamentals, inspect logs and support safe defensive security assessments.","tasks":"Review security alerts; document findings; learn defensive controls."}
+]
+
+def normalize(text):
+    text = (text or "").lower()
+    text = text.replace("c++", "cplusplus").replace("c#", "csharp")
+    text = re.sub(r"[^a-z0-9+#./\s-]", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+def extract_skills(text):
+    clean = normalize(text)
+    found = set()
+    for skill in SKILLS:
+        pattern = r"(?<![a-z0-9])" + re.escape(skill) + r"(?![a-z0-9])"
+        if re.search(pattern, clean):
+            found.add(skill)
+    for alias, canonical in SKILL_ALIASES.items():
+        pattern = r"(?<![a-z0-9])" + re.escape(alias) + r"(?![a-z0-9])"
+        if re.search(pattern, clean):
+            found.add(canonical)
+    return sorted(found)
+
+def extract_cv(uploaded):
+    raw = uploaded.getvalue()
+    ext = uploaded.name.lower().rsplit(".", 1)[-1]
+    if ext == "pdf":
+        return "\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(raw)).pages).strip()
+    if ext == "docx":
+        doc = Document(BytesIO(raw))
+        parts = [p.text for p in doc.paragraphs]
+        for table in doc.tables:
+            for row in table.rows:
+                parts.append(" ".join(cell.text for cell in row.cells))
+        return "\n".join(x for x in parts if x.strip()).strip()
+    if ext in {"png", "jpg", "jpeg"}:
+        return pytesseract.image_to_string(Image.open(BytesIO(raw)).convert("RGB")).strip()
+    raise ValueError("Unsupported file type.")
+
+def score_job(cv_text, job):
+    cv_skills = set(extract_skills(cv_text))
+    required = set(job["skills"])
+    matched = sorted(cv_skills & required)
+    missing = sorted(required - cv_skills)
+    coverage = len(matched) / len(required) if required else 0
+    # Skill coverage is the primary, explainable signal; keyword overlap adds a small text signal.
+    cv_words = set(re.findall(r"[a-z0-9+#.]+", normalize(cv_text)))
+    job_words = set(re.findall(r"[a-z0-9+#.]+", normalize(job["description"] + " " + " ".join(job["skills"]))))
+    useful_words = {w for w in job_words if len(w) > 2}
+    overlap = len(cv_words & useful_words) / len(useful_words) if useful_words else 0
+    score = min(100, round(100 * (0.85 * coverage + 0.15 * overlap), 1))
+    return score, matched, missing, sorted(cv_skills)
+
+def render_job(job, score, matched, missing):
+    with st.container(border=True):
+        st.subheader(job["title"])
+        st.caption(job["category"] + " · " + job["level"])
+        st.metric("CV match estimate", str(score) + "%")
+        st.write(job["description"])
+        st.write("**Skills matched:** " + (", ".join(matched) if matched else "None detected yet"))
+        st.write("**Skills to build:** " + (", ".join(missing) if missing else "No listed skill gaps"))
+        st.caption("Typical tasks: " + job["tasks"])
+
 with st.sidebar:
-    st.success("Logged in as shery")
+    st.title("🧭 CareerMatch AI")
+    page = st.radio("Navigation", ["Dashboard", "Find Jobs", "CV Analyzer", "Skills Guide", "About"], index=0)
+    st.divider()
+    st.success("Demo session active")
     if st.button("Log out", use_container_width=True):
         st.session_state.authenticated = False
         st.rerun()
 
+st.title("CareerMatch AI")
+st.caption("Your CV-powered career discovery workspace")
+st.info("Upload a CV to discover relevant sample roles. This is a learning prototype, not a hiring decision tool. Use a sample CV and avoid uploading sensitive personal details.")
 
-SKILLS = [
-    "python", "java", "javascript", "typescript", "sql", "pandas", "numpy",
-    "scikit-learn", "machine learning", "deep learning",
-    "natural language processing", "nlp", "data analysis",
-    "data visualization", "power bi", "tableau", "excel", "statistics",
-    "tensorflow", "pytorch", "flask", "fastapi", "django", "streamlit",
-    "html", "css", "react", "node.js", "git", "github", "docker", "aws",
-    "azure", "linux", "rest api", "communication", "teamwork",
-    "project management", "problem solving", "leadership", "agile"
-]
+if "cv_text" not in st.session_state:
+    st.session_state.cv_text = ""
+if "cv_name" not in st.session_state:
+    st.session_state.cv_name = ""
 
-ALIASES = {
-    "js": "javascript",
-    "nodejs": "node.js",
-    "sklearn": "scikit-learn",
-    "ml": "machine learning",
-    "powerbi": "power bi",
-    "restful api": "rest api",
-}
+def cv_uploader():
+    uploaded = st.file_uploader("Upload your CV", type=["pdf","docx","png","jpg","jpeg"], key="cv_upload", help="PDF, Word DOCX, PNG or JPG. Clear images work best for OCR.")
+    if uploaded is not None:
+        try:
+            extracted = extract_cv(uploaded)
+            if extracted:
+                st.session_state.cv_text = extracted
+                st.session_state.cv_name = uploaded.name
+                st.success("Read CV: " + uploaded.name)
+            else:
+                st.warning("No readable text found. Try a text-based PDF or a clearer image.")
+        except Exception as exc:
+            st.error("Could not read this file: " + str(exc))
+    if st.session_state.cv_text:
+        st.caption("Active CV: " + st.session_state.cv_name)
+        with st.expander("Preview extracted CV text"):
+            st.text(st.session_state.cv_text[:10000])
+        if st.button("Clear uploaded CV"):
+            st.session_state.cv_text = ""
+            st.session_state.cv_name = ""
+            st.rerun()
 
+if page == "Dashboard":
+    st.subheader("Career dashboard")
+    a, b, c = st.columns(3)
+    a.metric("Sample job roles", len(JOBS))
+    b.metric("Career categories", len(set(j["category"] for j in JOBS)))
+    c.metric("Supported CV formats", "5")
+    st.markdown("### Start here")
+    st.write("Upload your CV in the Find Jobs or CV Analyzer section. CareerMatch will extract skills and rank the sample roles by estimated skill fit.")
+    st.markdown("### Explore career areas")
+    cols = st.columns(3)
+    for col, category in zip(cols, sorted(set(j["category"] for j in JOBS))[:3]):
+        col.markdown("**" + category + "**")
+        col.write(str(sum(1 for j in JOBS if j["category"] == category)) + " sample roles")
+    st.markdown("### How matching works")
+    st.write("The prototype detects skills in your CV, compares them with each role's listed requirements, and gives a transparent estimate based mainly on skill coverage.")
 
-def extract_pdf_text(file_bytes):
-    reader = PdfReader(BytesIO(file_bytes))
-    pages = [page.extract_text() or "" for page in reader.pages]
-    return "\n".join(pages).strip()
+elif page == "Find Jobs":
+    st.subheader("Find jobs that fit your CV")
+    cv_uploader()
+    if st.session_state.cv_text:
+        detected = extract_skills(st.session_state.cv_text)
+        st.markdown("### Skills detected in your CV")
+        st.write(", ".join(detected) if detected else "No supported skills were detected. Check the extracted text preview and try a clearer or more detailed CV.")
+        ranked = []
+        for job_item in JOBS:
+            result = score_job(st.session_state.cv_text, job_item)
+            ranked.append((result[0], job_item, result[1], result[2]))
+        ranked.sort(key=lambda item: item[0], reverse=True)
+        st.markdown("### Recommended roles")
+        st.caption("Ranked using the skills found in the uploaded CV and the sample role requirements.")
+        category_filter = st.selectbox("Filter by career area", ["All areas"] + sorted(set(j["category"] for j in JOBS)))
+        filtered = [item for item in ranked if category_filter == "All areas" or item[1]["category"] == category_filter]
+        for score, job_item, matched, missing in filtered:
+            render_job(job_item, score, matched, missing)
+    else:
+        st.warning("Upload a CV above to receive ranked job suggestions.")
+        st.markdown("**Included sample areas:** AI & Machine Learning, Data & Analytics, Web Development, Software Development, Cloud & DevOps, Design and Cybersecurity.")
 
-
-def extract_docx_text(file_bytes):
-    document = Document(BytesIO(file_bytes))
-    parts = [paragraph.text for paragraph in document.paragraphs]
-    for table in document.tables:
-        for row in table.rows:
-            parts.append(" ".join(cell.text for cell in row.cells))
-    return "\n".join(part for part in parts if part.strip()).strip()
-
-
-def extract_image_text(file_bytes):
-    image = Image.open(BytesIO(file_bytes)).convert("RGB")
-    return pytesseract.image_to_string(image).strip()
-
-
-def extract_cv_file(uploaded_file):
-    data = uploaded_file.getvalue()
-    extension = uploaded_file.name.lower().rsplit(".", 1)[-1]
-    if extension == "pdf":
-        return extract_pdf_text(data)
-    if extension == "docx":
-        return extract_docx_text(data)
-    if extension in {"png", "jpg", "jpeg"}:
-        return extract_image_text(data)
-    raise ValueError("Please upload a PDF, Word document (.docx), or image (PNG/JPG/JPEG).")
-
-
-def normalize_text(text):
-    text = text.lower()
-    text = text.replace("c++", "cplusplus").replace("c#", "csharp")
-    text = re.sub(r"[^a-z0-9+#.\s-]", " ", text)
-    return re.sub(r"\s+", " ", text).strip()
-
-
-def extract_skills(text):
-    normalized = normalize_text(text)
-    found = set()
-
-    for skill in SKILLS:
-        pattern = r"(?<![a-z0-9])" + re.escape(skill) + r"(?![a-z0-9])"
-        if re.search(pattern, normalized):
-            found.add(skill)
-
-    for alias, canonical in ALIASES.items():
-        pattern = r"(?<![a-z0-9])" + re.escape(alias) + r"(?![a-z0-9])"
-        if re.search(pattern, normalized):
-            found.add(canonical)
-
-    return sorted(found)
-
-
-def analyze(cv, job):
-    cv_clean = normalize_text(cv)
-    job_clean = normalize_text(job)
-
-    vectorizer = TfidfVectorizer(
-        stop_words="english",
-        ngram_range=(1, 2),
-        sublinear_tf=True
-    )
-    matrix = vectorizer.fit_transform([cv_clean, job_clean])
-    similarity = float(cosine_similarity(matrix[0:1], matrix[1:2])[0, 0])
-
-    cv_skills = set(extract_skills(cv))
-    job_skills = set(extract_skills(job))
-    matched = sorted(cv_skills & job_skills)
-    missing = sorted(job_skills - cv_skills)
-
-    coverage = len(matched) / len(job_skills) if job_skills else similarity
-    score = 100 * (0.55 * similarity + 0.45 * coverage)
-
-    return (
-        round(score, 1),
-        matched,
-        missing,
-        sorted(cv_skills),
-        sorted(job_skills),
-        round(similarity * 100, 1),
-        round(coverage * 100, 1),
-    )
-
-
-st.title("🧭 CareerMatch AI")
-st.subheader("Explainable CV–Job Matching Assistant")
-st.write(
-    "Upload your CV as a PDF, Word document, or image. "
-    "Then compare it with a job description to identify matching skills and skill gaps."
-)
-st.info("Demo version: use a fictional/sample CV. Avoid uploading sensitive personal information.")
-
-left, right = st.columns(2)
-
-with left:
-    st.markdown("#### Your CV")
-    uploaded_cv = st.file_uploader(
-        "Upload CV (PDF, Word .docx, or image)",
-        type=["pdf", "docx", "png", "jpg", "jpeg"],
-        help="Supports PDF, Word (.docx), and PNG/JPG/JPEG images. Image text is read with OCR; clear, well-lit images work best."
-    )
-with right:
-    st.markdown("#### Job description")
-    job = st.text_area(
-        "Paste job description",
-        height=260,
-        placeholder="Example: We need Python, SQL, pandas and data visualization..."
-    )
-
-cv = ""
-if uploaded_cv is not None:
-    try:
-        extracted_cv = extract_cv_file(uploaded_cv)
-        if extracted_cv:
-            cv = extracted_cv
-            st.success(f"CV text extracted from {uploaded_cv.name}.")
-            with st.expander("Preview extracted CV text"):
-                st.text(extracted_cv[:12000])
+elif page == "CV Analyzer":
+    st.subheader("CV skills analyzer")
+    cv_uploader()
+    if st.session_state.cv_text:
+        skills = extract_skills(st.session_state.cv_text)
+        st.metric("Recognized skills", len(skills))
+        if skills:
+            st.write("**Detected skills:** " + ", ".join(skills))
         else:
-            st.warning(
-                "No readable text was found in this file. For images, try a clearer, "
-                "straight, well-lit picture; for scanned PDFs, use a text-based PDF."
-            )
-            cv = ""
-    except Exception as error:
-        st.error(f"Could not read the uploaded CV: {error}")
-        cv = ""
+            st.warning("No skills from the prototype vocabulary were detected. Check the preview to confirm that text was extracted correctly.")
+        st.markdown("### Role-by-role comparison")
+        selected = st.selectbox("Choose a sample role", [j["title"] for j in JOBS])
+        chosen = next(j for j in JOBS if j["title"] == selected)
+        score, matched, missing, _ = score_job(st.session_state.cv_text, chosen)
+        st.metric("Estimated skill fit", str(score) + "%")
+        left, right = st.columns(2)
+        left.markdown("**Matched requirements**")
+        left.write(", ".join(matched) if matched else "No matching listed skills detected.")
+        right.markdown("**Potential skill gaps**")
+        right.write(", ".join(missing) if missing else "All listed skills detected.")
+        st.caption("A missing skill means it was not detected in the uploaded text; it does not prove you lack that skill.")
+    else:
+        st.write("Upload your CV to inspect extracted skills and compare it with a sample job.")
 
-if st.button(
-    "Analyze match",
-    type="primary",
-    use_container_width=True,
-    disabled=not (cv.strip() and job.strip())
-):
-    try:
-        score, matched, missing, cv_skills, job_skills, similarity, coverage = analyze(cv, job)
+elif page == "Skills Guide":
+    st.subheader("Skills guide")
+    st.write("Browse the skills used by this demo's sample job catalogue.")
+    for category in sorted(set(j["category"] for j in JOBS)):
+        with st.expander(category):
+            roles = [j for j in JOBS if j["category"] == category]
+            for role in roles:
+                st.markdown("**" + role["title"] + "**")
+                st.write(", ".join(role["skills"]))
 
-        st.divider()
-        st.header("Matching results")
-        a, b, c = st.columns(3)
-        a.metric("Overall match", f"{score}%")
-        b.metric("Matched skills", len(matched))
-        c.metric("Skill gaps", len(missing))
-        st.progress(min(100, max(0, int(score))))
-
-        x, y = st.columns(2)
-        with x:
-            st.markdown("#### Matched skills")
-            st.write(", ".join(matched) if matched else "No shared skills from the built-in skill list were detected.")
-        with y:
-            st.markdown("#### Skills to consider developing")
-            st.write(", ".join(missing) if missing else "No missing skills from the built-in skill list were detected.")
-
-        with st.expander("See detected skills"):
-            st.markdown("**Skills detected in CV**")
-            st.write(", ".join(cv_skills) if cv_skills else "No recognized skills found in the CV text.")
-            st.markdown("**Skills detected in job description**")
-            st.write(", ".join(job_skills) if job_skills else "No recognized skills found in the job description.")
-
-        st.markdown("#### Score breakdown")
-        st.write(f"Text similarity: {similarity}%")
-        st.write(f"Skill coverage: {coverage}%")
-        st.caption("Combined score = 55% TF-IDF text similarity + 45% recognized-skill coverage.")
-        if not job_skills:
-            st.warning(
-                "The job description contains no skills from the prototype's built-in skill list. "
-                "The score therefore relies on text similarity for the skill-coverage component."
-            )
-        st.warning(
-            "This score is an educational text-similarity indicator, not a hiring probability "
-            "or an automated hiring recommendation. Human review is essential."
-        )
-    except ValueError as error:
-        st.error(f"Please provide enough meaningful text in both boxes. Details: {error}")
-    except Exception as error:
-        st.error(f"Could not analyze the text: {error}")
-
-with st.expander("About this project"):
-    st.write(
-        "CareerMatch AI uses TF-IDF cosine similarity and a transparent skill vocabulary "
-        "to compare CV text with job requirements. It is a student demonstration prototype; "
-        "it does not verify claims or evaluate candidates fairly in every context."
-    )
+elif page == "About":
+    st.subheader("About CareerMatch AI")
+    st.write("CareerMatch AI is a student prototype for CV text extraction, skill identification and sample-job discovery.")
+    st.markdown("**Included features**")
+    st.write("- PDF, DOCX and image CV uploads\n- OCR for image-based CVs\n- CV skill extraction and preview\n- Twelve sample roles across seven career areas\n- Ranked job suggestions and role-by-role skill gaps\n- Navigation sidebar and logout")
+    st.warning("The job catalogue is illustrative sample data, not live vacancies. Scores are estimates based on text and a limited skill vocabulary. They are not hiring probabilities or guarantees. Review every role and requirement yourself.")
