@@ -297,8 +297,11 @@ elif page == "Find Jobs":
 
 elif page == "CV Analyzer":
     st.subheader("CV Analyzer")
-    st.write("Upload your CV below to extract its text, identify skills, compare your profile with a sample role, and receive actionable results.")
-    cv_uploader()
+    st.write("Upload your CV here to extract its text, identify skills, compare your profile with a sample role, and receive actionable results.")
+    with st.container(border=True):
+        st.markdown("### 📄 Upload your CV")
+        st.write("Choose a file from your device. Supported formats: PDF, Word DOCX, PNG, JPG and JPEG.")
+        cv_uploader()
     if st.session_state.cv_text:
         skills = extract_skills(st.session_state.cv_text)
         st.metric("Recognized skills", len(skills))
@@ -334,7 +337,7 @@ elif page == "AI Career Coach":
         st.success("Your uploaded CV is available to the coach for this session.")
         st.caption("Detected skills: " + (", ".join(detected_for_coach) if detected_for_coach else "No listed skills detected yet"))
     else:
-        st.info("You can chat without a CV. Upload one on the Dashboard to get advice based on your CV.")
+        st.info("You can chat without a CV. Upload one in CV Analyzer to get advice based on your CV.")
 
     api_key = st.secrets.get("OPENAI_API_KEY", "")
     if not api_key:
