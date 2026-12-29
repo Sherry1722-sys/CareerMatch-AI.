@@ -296,12 +296,106 @@ elif page == "Find Jobs":
         st.markdown("**Included sample areas:** AI & Machine Learning, Data & Analytics, Web Development, Software Development, Cloud & DevOps, Design and Cybersecurity.")
 
 elif page == "CV Analyzer":
-    st.subheader("CV Analyzer")
-    st.write("Upload your CV here to extract its text, identify skills, compare your profile with a sample role, and receive actionable results.")
+    st.markdown("""
+    <style>
+    .cv-page-hero {
+        position: relative;
+        overflow: hidden;
+        padding: 1.8rem 2rem;
+        border-radius: 20px;
+        margin: .25rem 0 1.2rem 0;
+        color: #fff;
+        background: linear-gradient(120deg, #101d35 0%, #174b67 58%, #087e83 100%);
+        box-shadow: 0 12px 30px rgba(8, 40, 58, .16);
+    }
+    .cv-page-hero:after {
+        content: "✦";
+        position: absolute;
+        right: 2rem;
+        top: .5rem;
+        font-size: 7rem;
+        line-height: 1;
+        color: rgba(255,255,255,.10);
+    }
+    .cv-page-hero .eyebrow {
+        color: #9ef2df;
+        font-size: .76rem;
+        font-weight: 700;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+        margin-bottom: .65rem;
+    }
+    .cv-page-hero h1 {
+        color: #fff !important;
+        font-size: clamp(1.8rem, 4vw, 2.65rem);
+        letter-spacing: -.03em;
+        line-height: 1.12;
+        margin: 0 0 .55rem 0;
+    }
+    .cv-page-hero p {
+        color: #e0f2f5 !important;
+        font-size: 1rem;
+        max-width: 650px;
+        margin: 0;
+        line-height: 1.6;
+    }
+    .cv-upload-heading {
+        font-size: 1.2rem;
+        font-weight: 700;
+        margin: .25rem 0 .25rem 0;
+    }
+    div[data-testid="stFileUploader"] {
+        background: linear-gradient(145deg, rgba(16, 130, 137, .08), rgba(45, 108, 150, .06));
+        border: 1.5px dashed rgba(22, 137, 145, .65);
+        border-radius: 18px;
+        padding: 1.1rem 1.2rem .8rem 1.2rem;
+        transition: border-color .2s ease, background .2s ease;
+    }
+    div[data-testid="stFileUploader"]:hover {
+        border-color: #159b91;
+        background: rgba(21, 155, 145, .10);
+    }
+    div[data-testid="stFileUploaderDropzone"] {
+        border: 0;
+        background: transparent;
+    }
+    div[data-testid="stFileUploaderDropzone"] button {
+        border-radius: 10px;
+        font-weight: 650;
+    }
+    .cv-format-chip {
+        display: inline-block;
+        padding: .28rem .65rem;
+        margin: .2rem .22rem .15rem 0;
+        border: 1px solid rgba(128,128,128,.28);
+        border-radius: 999px;
+        font-size: .78rem;
+        font-weight: 650;
+        background: rgba(128,128,128,.07);
+    }
+    .cv-upload-note {
+        color: var(--text-color);
+        opacity: .72;
+        font-size: .86rem;
+        margin-top: .5rem;
+    }
+    @media (max-width: 640px) {
+        .cv-page-hero { padding: 1.4rem 1.2rem; }
+        .cv-page-hero:after { right: .5rem; font-size: 4.5rem; }
+    }
+    </style>
+    <section class="cv-page-hero">
+      <div class="eyebrow">CareerMatch AI · Smart profile insights</div>
+      <h1>Turn your CV into your next opportunity.</h1>
+      <p>Upload your resume to uncover your skills, explore career matches and discover practical ways to strengthen your profile.</p>
+    </section>
+    <div class="cv-upload-heading">📄 Upload your CV</div>
+    <p style="opacity:.75;margin-top:0">Choose a file from your device or drag it into the upload area below.</p>
+    <span class="cv-format-chip">PDF</span><span class="cv-format-chip">Word DOCX</span><span class="cv-format-chip">PNG</span><span class="cv-format-chip">JPG / JPEG</span>
+    """, unsafe_allow_html=True)
     with st.container(border=True):
-        st.markdown("### 📄 Upload your CV")
-        st.write("Choose a file from your device. Supported formats: PDF, Word DOCX, PNG, JPG and JPEG.")
         cv_uploader()
+    st.markdown('<div class="cv-upload-note">Your file is processed within this app session. For privacy, use a sample CV and avoid uploading sensitive personal details.</div>', unsafe_allow_html=True)
     if st.session_state.cv_text:
         skills = extract_skills(st.session_state.cv_text)
         st.metric("Recognized skills", len(skills))
