@@ -174,14 +174,68 @@ if page == "Dashboard":
     st.markdown("""
     <style>
     .cm-hero {
-        padding: 1.5rem 1.6rem;
-        border-radius: 18px;
-        background: linear-gradient(120deg, #10243a 0%, #174b62 55%, #176b70 100%);
-        color: white;
-        margin: 0.5rem 0 1.25rem 0;
+        position: relative;
+        overflow: hidden;
+        padding: 2.15rem 2rem 2rem 2rem;
+        border-radius: 22px;
+        background: linear-gradient(118deg, #101d35 0%, #173f5b 48%, #087e83 100%);
+        color: #ffffff;
+        margin: .55rem 0 1.45rem 0;
+        min-height: 225px;
+        box-shadow: 0 14px 34px rgba(8, 40, 58, .20);
+        border: 1px solid rgba(255,255,255,.12);
     }
-    .cm-hero h2 { color: white; margin: 0 0 .45rem 0; }
-    .cm-hero p { color: #e4f3f5; margin: 0; font-size: 1rem; }
+    .cm-hero:before {
+        content: "";
+        position: absolute;
+        width: 250px;
+        height: 250px;
+        border-radius: 50%;
+        right: -62px;
+        top: -118px;
+        background: rgba(255,255,255,.09);
+        border: 1px solid rgba(255,255,255,.13);
+    }
+    .cm-hero:after {
+        content: "";
+        position: absolute;
+        width: 155px;
+        height: 155px;
+        border-radius: 50%;
+        right: 68px;
+        bottom: -112px;
+        background: rgba(255,255,255,.07);
+    }
+    .cm-hero-inner { position: relative; z-index: 1; max-width: 760px; }
+    .cm-eyebrow {
+        display: inline-block;
+        padding: .34rem .72rem;
+        border: 1px solid rgba(255,255,255,.28);
+        border-radius: 999px;
+        color: #d9fbf7;
+        background: rgba(255,255,255,.09);
+        font-size: .76rem;
+        font-weight: 650;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+        margin-bottom: 1rem;
+    }
+    .cm-hero h1 {
+        color: #ffffff !important;
+        font-size: clamp(2rem, 4.3vw, 3.15rem);
+        line-height: 1.08;
+        letter-spacing: -.035em;
+        margin: 0 0 .75rem 0;
+        font-weight: 760;
+    }
+    .cm-hero p {
+        color: #e2f3f5 !important;
+        margin: 0;
+        max-width: 640px;
+        font-size: 1.04rem;
+        line-height: 1.65;
+    }
+    .cm-hero-accent { color: #8ef0dc; }
     .cm-card {
         border: 1px solid rgba(128,128,128,.25);
         border-radius: 14px;
@@ -191,11 +245,18 @@ if page == "Dashboard":
     }
     .cm-card h3 { margin: .2rem 0 .45rem 0; font-size: 1.08rem; }
     .cm-card p { margin: 0; opacity: .82; font-size: .92rem; }
+    @media (max-width: 640px) {
+        .cm-hero { padding: 1.55rem 1.25rem; min-height: 0; }
+        .cm-hero p { font-size: .96rem; }
+    }
     </style>
-    <div class="cm-hero">
-      <h2>Build your next career move with confidence.</h2>
-      <p>Explore sample roles, analyze your skills, and get guidance from your AI career coach.</p>
-    </div>
+    <section class="cm-hero">
+      <div class="cm-hero-inner">
+        <div class="cm-eyebrow">Your career journey starts here</div>
+        <h1>Find your <span class="cm-hero-accent">potential.</span><br>Shape your future.</h1>
+        <p>Turn your skills into opportunities with thoughtful CV insights, career recommendations, and guidance from your AI career coach.</p>
+      </div>
+    </section>
     """, unsafe_allow_html=True)
     a, b, c = st.columns(3)
     a.metric("Sample job roles", len(JOBS))
