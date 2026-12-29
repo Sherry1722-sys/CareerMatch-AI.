@@ -28,7 +28,7 @@ if not st.session_state.authenticated:
             st.rerun()
         else:
             st.error("Incorrect username or password.")
-    st.caption("Demo account: shery / shery. Demo-only credentials; do not reuse them elsewhere.")
+    st.caption("Demo account: shery / shery111. Demo-only credentials; do not reuse them elsewhere.")
     st.stop()
 
 SKILL_ALIASES = {
@@ -136,6 +136,9 @@ st.title("CareerMatch AI")
 st.caption("Your CV-powered career discovery workspace")
 st.info("Upload a CV to discover relevant sample roles. This is a learning prototype, not a hiring decision tool. Use a sample CV and avoid uploading sensitive personal details.")
 
+st.markdown("### Upload your CV")
+st.caption("Upload a PDF, Word DOCX, PNG or JPG file. Your CV will be analyzed for skills and matched with suitable sample jobs.")
+
 if "cv_text" not in st.session_state:
     st.session_state.cv_text = ""
 if "cv_name" not in st.session_state:
@@ -165,6 +168,16 @@ def cv_uploader():
 
 if page == "Dashboard":
     st.subheader("Career dashboard")
+    cv_uploader()
+    if st.session_state.cv_text:
+        st.markdown("### Recommended jobs for your CV")
+        ranked_dashboard = []
+        for job_item in JOBS:
+            result = score_job(st.session_state.cv_text, job_item)
+            ranked_dashboard.append((result[0], job_item, result[1], result[2]))
+        ranked_dashboard.sort(key=lambda item: item[0], reverse=True)
+        for score, job_item, matched, missing in ranked_dashboard[:5]:
+            render_job(job_item, score, matched, missing)
     a, b, c = st.columns(3)
     a.metric("Sample job roles", len(JOBS))
     b.metric("Career categories", len(set(j["category"] for j in JOBS)))
@@ -181,7 +194,6 @@ if page == "Dashboard":
 
 elif page == "Find Jobs":
     st.subheader("Find jobs that fit your CV")
-    cv_uploader()
     if st.session_state.cv_text:
         detected = extract_skills(st.session_state.cv_text)
         st.markdown("### Skills detected in your CV")
@@ -203,7 +215,6 @@ elif page == "Find Jobs":
 
 elif page == "CV Analyzer":
     st.subheader("CV skills analyzer")
-    cv_uploader()
     if st.session_state.cv_text:
         skills = extract_skills(st.session_state.cv_text)
         st.metric("Recognized skills", len(skills))
