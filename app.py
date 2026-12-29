@@ -4,6 +4,8 @@ from io import BytesIO
 import streamlit as st
 from docx import Document
 from pypdf import PdfReader
+from PIL import Image
+import pytesseract
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
@@ -78,6 +80,11 @@ def extract_docx_text(file_bytes):
     return "\n".join(part for part in parts if part.strip()).strip()
 
 
+def extract_image_text(file_bytes):
+    image = Image.open(BytesIO(file_bytes)).convert("RGB")
+    return pytesseract.image_to_string(image).strip()
+
+
 def extract_cv_file(uploaded_file):
     data = uploaded_file.getvalue()
     extension = uploaded_file.name.lower().rsplit(".", 1)[-1]
@@ -85,7 +92,9 @@ def extract_cv_file(uploaded_file):
         return extract_pdf_text(data)
     if extension == "docx":
         return extract_docx_text(data)
-    raise ValueError("Please upload a PDF or Word document (.docx).")
+    if extension in {"png", "jpg", "jpeg"}:
+        return extract_image_text(data)
+    raise ValueError("Please upload a PDF, Word document (.docx), or image (PNG/JPG/JPEG).")
 
 
 def normalize_text(text):
@@ -146,7 +155,7 @@ def analyze(cv, job):
 st.title("🧭 CareerMatch AI")
 st.subheader("Explainable CV–Job Matching Assistant")
 st.write(
-    "Upload your CV as a PDF or Word document, or paste its text. "
+    "Upload your CV as a PDF, Word document, or image, or paste its text. "
     "Then compare it with a job description to identify matching skills and skill gaps."
 )
 st.info("Demo version: use fictional/sample CV text. Avoid uploading sensitive personal information.")
@@ -156,9 +165,9 @@ left, right = st.columns(2)
 with left:
     st.markdown("#### Your CV")
     uploaded_cv = st.file_uploader(
-        "Upload CV (PDF or Word .docx)",
-        type=["pdf", "docx"],
-        help="PDF and modern Word (.docx) files are supported. Scanned PDFs may need OCR."
+        "Upload CV (PDF, Word .docx, or image)",
+        type=["pdf", "docx", "png", "jpg", "jpeg"],
+        help="Supports PDF, Word (.docx), and PNG/JPG/JPEG images. Image text is read with OCR; clear, well-lit images work best."
     )
     pasted_cv = st.text_area(
         "Or paste CV text",
@@ -185,8 +194,8 @@ if uploaded_cv is not None:
                 st.text(extracted_cv[:12000])
         else:
             st.warning(
-                "No readable text was found in this file. If it is a scanned PDF, "
-                "please use a text-based PDF or paste the CV text manually."
+                "No readable text was found in this file. For images, try a clearer, "
+                "straight, well-lit picture; for scanned PDFs, use a text-based PDF or paste the CV text manually."
             )
             cv = ""
     except Exception as error:
