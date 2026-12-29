@@ -276,6 +276,10 @@ if page == "Dashboard":
 
 elif page == "Find Jobs":
     st.subheader("Find jobs that fit your CV")
+    st.write("Upload your CV here or use the CV already uploaded in CV Analyzer. CareerMatch AI will compare your skills with its sample job catalogue.")
+    with st.container(border=True):
+        st.markdown("### 📄 Add your CV to find matching roles")
+        cv_uploader()
     if st.session_state.cv_text:
         detected = extract_skills(st.session_state.cv_text)
         st.markdown("### Skills detected in your CV")
