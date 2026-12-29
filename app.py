@@ -5,6 +5,41 @@ from sklearn.metrics.pairwise import cosine_similarity
 
 st.set_page_config(page_title="CareerMatch AI", page_icon="🧭", layout="wide")
 
+# DEMO-ONLY LOGIN
+# For a real deployment, store credentials in Streamlit secrets and use
+# hashed passwords or an authentication provider. These demo credentials
+# are visible in this public source code and must not be reused elsewhere.
+DEMO_USERNAME = "shery"
+DEMO_PASSWORD = "shery111"
+
+if "authenticated" not in st.session_state:
+    st.session_state.authenticated = False
+
+if not st.session_state.authenticated:
+    st.title("🔐 CareerMatch AI Login")
+    st.write("Sign in to access the CV–Job Matching Assistant.")
+    with st.form("login_form"):
+        username = st.text_input("Username")
+        password = st.text_input("Password", type="password")
+        submitted = st.form_submit_button("Login", type="primary", use_container_width=True)
+
+    if submitted:
+        if username == DEMO_USERNAME and password == DEMO_PASSWORD:
+            st.session_state.authenticated = True
+            st.rerun()
+        else:
+            st.error("Incorrect username or password. Please try again.")
+
+    st.caption("Demo account: username shery · password shery111")
+    st.stop()
+
+with st.sidebar:
+    st.success("Logged in as shery")
+    if st.button("Log out", use_container_width=True):
+        st.session_state.authenticated = False
+        st.rerun()
+
+
 SKILLS = [
     "python", "java", "javascript", "typescript", "sql", "pandas", "numpy",
     "scikit-learn", "machine learning", "deep learning",
