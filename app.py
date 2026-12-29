@@ -128,11 +128,14 @@ def render_job(job, score, matched, missing):
                 else:
                     st.session_state.saved_jobs.append(job["title"])
                 st.rerun()
-        st.metric("CV match estimate", str(score) + "%")
-        st.progress(int(score), text="Estimated skill alignment")
+        if score is None:
+            st.info("Upload your CV to calculate a personalized match score for this role.")
+        else:
+            st.metric("CV match estimate", str(score) + "%")
+            st.progress(int(score), text="Estimated skill alignment")
+            st.write("**Skills matched:** " + (", ".join(matched) if matched else "None detected yet"))
+            st.write("**Skills to build:** " + (", ".join(missing) if missing else "No listed skill gaps"))
         st.write(job["description"])
-        st.write("**Skills matched:** " + (", ".join(matched) if matched else "None detected yet"))
-        st.write("**Skills to build:** " + (", ".join(missing) if missing else "No listed skill gaps"))
         st.caption("Typical tasks: " + job["tasks"])
 
 with st.sidebar:
@@ -288,46 +291,57 @@ if page == "Dashboard":
     st.caption("CareerMatch AI is a learning prototype. Job roles are illustrative sample data, not live vacancies, and matching scores are estimates rather than hiring probabilities.")
 
 elif page == "Find Jobs":
-    st.subheader("Find jobs that fit your CV")
-    st.write("Upload your CV here or use the CV already uploaded in CV Analyzer. CareerMatch AI will compare your skills with its sample job catalogue.")
+    st.subheader("Find jobs that fit your goals")
+    st.write("Explore the sample job catalogue, search by title or skill, and narrow results using the filters below.")
     with st.container(border=True):
-        st.markdown("### 📄 Add your CV to find matching roles")
+        st.markdown("### 📄 Add your CV for personalized matching")
         cv_uploader()
+
     if st.session_state.cv_text:
         detected = extract_skills(st.session_state.cv_text)
-        st.markdown("### Skills detected in your CV")
-        st.write(", ".join(detected) if detected else "No supported skills were detected. Check the extracted text preview and try a clearer or more detailed CV.")
+        st.success("CV loaded: " + st.session_state.cv_name)
+        st.markdown("**Skills detected:** " + (", ".join(detected) if detected else "No supported skills detected yet. Check the CV text preview."))
         ranked = []
         for job_item in JOBS:
             result = score_job(st.session_state.cv_text, job_item)
             ranked.append((result[0], job_item, result[1], result[2]))
         ranked.sort(key=lambda item: item[0], reverse=True)
-        st.markdown("### Recommended roles")
-        st.caption("Ranked using the skills found in the uploaded CV and the sample role requirements.")
-        filter_a, filter_b, filter_c = st.columns([2, 1, 1])
-        with filter_a:
-            search_roles = st.text_input("Search roles or skills", placeholder="e.g. Python, analyst, frontend")
-        with filter_b:
-            category_filter = st.selectbox("Career area", ["All areas"] + sorted(set(j["category"] for j in JOBS)))
-        with filter_c:
-            level_filter = st.selectbox("Experience level", ["All levels", "Entry level", "Internship"])
-        min_score = st.slider("Minimum estimated match", 0, 100, 0, 5)
-        filtered = [
-            item for item in ranked
-            if (category_filter == "All areas" or item[1]["category"] == category_filter)
-            and (level_filter == "All levels" or item[1]["level"] == level_filter)
-            and item[0] >= min_score
-            and (not search_roles or search_roles.lower() in (item[1]["title"] + " " + item[1]["description"] + " " + " ".join(item[1]["skills"])).lower())
-        ]
-        st.caption(str(len(filtered)) + " role(s) match your filters.")
-        if filtered:
-            for score, job_item, matched, missing in filtered:
-                render_job(job_item, score, matched, missing)
-        else:
-            st.info("No roles match these filters. Try a broader search or lower the minimum match.")
     else:
-        st.warning("Upload a CV above to receive ranked job suggestions.")
-        st.markdown("**Included sample areas:** AI & Machine Learning, Data & Analytics, Web Development, Software Development, Cloud & DevOps, Design and Cybersecurity.")
+        st.info("You can browse all sample roles without uploading a CV. Upload one to activate personalized match scores and skill-gap insights.")
+        ranked = [(None, job_item, [], []) for job_item in JOBS]
+
+    st.markdown("### 🔎 Advanced job search")
+    filter_a, filter_b, filter_c = st.columns([2, 1, 1])
+    with filter_a:
+        search_roles = st.text_input("Search by job title, description or skill", placeholder="e.g. Python, data analyst, frontend")
+    with filter_b:
+        category_filter = st.selectbox("Career category", ["All areas"] + sorted(set(j["category"] for j in JOBS)), key="job_category_filter")
+    with filter_c:
+        level_filter = st.selectbox("Experience level", ["All levels", "Entry level", "Internship"], key="job_level_filter")
+
+    if st.session_state.cv_text:
+        min_score = st.slider("Minimum estimated CV match", 0, 100, 0, 5, key="job_min_score")
+    else:
+        min_score = 0
+        st.caption("The match-score filter becomes active after you upload a CV.")
+
+    filtered = [
+        item for item in ranked
+        if (category_filter == "All areas" or item[1]["category"] == category_filter)
+        and (level_filter == "All levels" or item[1]["level"] == level_filter)
+        and (item[0] is None or item[0] >= min_score)
+        and (not search_roles or search_roles.lower() in (item[1]["title"] + " " + item[1]["description"] + " " + " ".join(item[1]["skills"])).lower())
+    ]
+    if st.session_state.cv_text:
+        filtered.sort(key=lambda item: item[0], reverse=True)
+
+    st.markdown("### Recommended roles" if st.session_state.cv_text else "### Explore available sample roles")
+    st.caption(str(len(filtered)) + " of " + str(len(JOBS)) + " sample roles shown.")
+    if filtered:
+        for score, job_item, matched, missing in filtered:
+            render_job(job_item, score, matched, missing)
+    else:
+        st.warning("No roles match your search and filters. Try another keyword or broaden your filters.")
 
 elif page == "Saved Jobs":
     st.subheader("★ Your saved roles")
