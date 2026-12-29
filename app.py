@@ -100,8 +100,8 @@ def extract_cv_file(uploaded_file):
 def normalize_text(text):
     text = text.lower()
     text = text.replace("c++", "cplusplus").replace("c#", "csharp")
-    text = re.sub(r"[^a-z0-9+#.\\s-]", " ", text)
-    return re.sub(r"\\s+", " ", text).strip()
+    text = re.sub(r"[^a-z0-9+#.\s-]", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
 
 
 def extract_skills(text):
