@@ -10,7 +10,7 @@ import pytesseract
 st.set_page_config(page_title="CareerMatch AI", page_icon="🧭", layout="wide")
 
 DEMO_USERNAME = "shery"
-DEMO_PASSWORD = "shery111"
+DEMO_PASSWORD = "shery"
 
 if "authenticated" not in st.session_state:
     st.session_state.authenticated = False
@@ -28,7 +28,7 @@ if not st.session_state.authenticated:
             st.rerun()
         else:
             st.error("Incorrect username or password.")
-    st.caption("Demo account: shery / shery111. Demo-only credentials; do not reuse them elsewhere.")
+    st.caption("Demo account: shery / shery. Demo-only credentials; do not reuse them elsewhere.")
     st.stop()
 
 SKILL_ALIASES = {
