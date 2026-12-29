@@ -138,8 +138,7 @@ st.title("CareerMatch AI")
 st.caption("Your CV-powered career discovery workspace")
 st.info("Upload a CV to discover relevant sample roles. This is a learning prototype, not a hiring decision tool. Use a sample CV and avoid uploading sensitive personal details.")
 
-st.markdown("### Upload your CV")
-st.caption("Upload a PDF, Word DOCX, PNG or JPG file. Your CV will be analyzed for skills and matched with suitable sample jobs.")
+# CV uploads are available inside the CV Analyzer and Find Jobs pages.
 
 if "cv_text" not in st.session_state:
     st.session_state.cv_text = ""
