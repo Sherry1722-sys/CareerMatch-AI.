@@ -226,13 +226,36 @@ DEMO_PASSWORD = "shery111"
 if "authenticated" not in st.session_state:
     st.session_state.authenticated = False
 
-if not st.session_state.authenticated:
+# Google sign-in uses Streamlit's OpenID Connect integration.
+google_auth = st.secrets.get("auth", {}).get("google", {})
+google_auth_configured = bool(
+    google_auth.get("client_id")
+    and google_auth.get("client_secret")
+    and google_auth.get("server_metadata_url")
+)
+
+google_signed_in = bool(getattr(st.user, "is_logged_in", False))
+
+if not st.session_state.authenticated and not google_signed_in:
     st.title("🧭 CareerMatch AI")
     st.subheader("Sign in to your career workspace")
+    st.markdown("Continue securely with your Google account, or use the demo login below.")
+
+    if google_auth_configured:
+        if st.button("🔐  Continue with Google", type="primary", use_container_width=True):
+            st.login("google")
+    else:
+        st.info(
+            "Google sign-in is ready in the app, but an administrator must add Google OAuth "
+            "credentials in Streamlit Cloud Secrets before it can be activated."
+        )
+
+    st.markdown("---")
+    st.markdown("**Or sign in with your demo account**")
     with st.form("login_form"):
         username = st.text_input("Username")
         password = st.text_input("Password", type="password")
-        submitted = st.form_submit_button("Login", type="primary", use_container_width=True)
+        submitted = st.form_submit_button("Login", use_container_width=True)
     if submitted:
         if username == DEMO_USERNAME and password == DEMO_PASSWORD:
             st.session_state.authenticated = True
@@ -416,9 +439,17 @@ with st.sidebar:
     )
     st.markdown('<div class="cm-sidebar-section cm-sidebar-preferences">PREFERENCES</div>', unsafe_allow_html=True)
     coach_language = st.selectbox("Coach language", ["English", "Urdu", "Pashto"], key="coach_language")
-    st.markdown('<div class="cm-sidebar-session"><span class="cm-session-dot"></span><span><b>Demo session</b><small>Signed in successfully</small></span></div>', unsafe_allow_html=True)
+    signed_in_label = "Google account" if google_signed_in else "Demo session"
+    signed_in_detail = st.user.get("email", "Signed in successfully") if google_signed_in else "Signed in successfully"
+    st.markdown(
+        '<div class="cm-sidebar-session"><span class="cm-session-dot"></span><span><b>'
+        + signed_in_label + '</b><small>' + str(signed_in_detail) + '</small></span></div>',
+        unsafe_allow_html=True
+    )
     if st.button("↪  Log out", use_container_width=True):
         st.session_state.authenticated = False
+        if google_signed_in:
+            st.logout()
         st.rerun()
 
 st.markdown("""
