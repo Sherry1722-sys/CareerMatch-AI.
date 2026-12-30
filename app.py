@@ -1,5 +1,10 @@
 import re
+import hashlib
+import html
 from io import BytesIO
+from urllib.parse import quote_plus
+
+import requests
 
 import streamlit as st
 from openai import OpenAI
@@ -395,18 +400,34 @@ def skill_has_evidence(cv_text, skill):
 def extract_cv(uploaded):
     raw = uploaded.getvalue()
     ext = uploaded.name.lower().rsplit(".", 1)[-1]
+    if not raw:
+        raise ValueError("The selected file is empty. Please choose the CV again.")
     if ext == "pdf":
-        return "\n".join(page.extract_text() or "" for page in PdfReader(BytesIO(raw)).pages).strip()
+        reader = PdfReader(BytesIO(raw))
+        text = "\\n".join(page.extract_text() or "" for page in reader.pages).strip()
+        # Scanned PDFs often contain images rather than selectable text. Try OCR as a fallback.
+        if len(text) < 40:
+            try:
+                from pdf2image import convert_from_bytes
+                pages = convert_from_bytes(raw, dpi=200, first_page=1, last_page=8)
+                text = "\\n".join(pytesseract.image_to_string(page) for page in pages).strip()
+            except Exception as exc:
+                raise ValueError("This PDF appears to be scanned. OCR could not read it. Try a clear DOCX/text PDF, or upload each page as JPG/PNG. Details: " + str(exc))
+        return text
     if ext == "docx":
         doc = Document(BytesIO(raw))
         parts = [p.text for p in doc.paragraphs]
         for table in doc.tables:
             for row in table.rows:
                 parts.append(" ".join(cell.text for cell in row.cells))
-        return "\n".join(x for x in parts if x.strip()).strip()
+        return "\\n".join(x for x in parts if x.strip()).strip()
     if ext in {"png", "jpg", "jpeg"}:
-        return pytesseract.image_to_string(Image.open(BytesIO(raw)).convert("RGB")).strip()
-    raise ValueError("Unsupported file type.")
+        try:
+            image = Image.open(BytesIO(raw)).convert("RGB")
+            return pytesseract.image_to_string(image).strip()
+        except Exception as exc:
+            raise ValueError("Image OCR could not read this file. Use a clear, straight image or upload a PDF/DOCX. Details: " + str(exc))
+    raise ValueError("Unsupported file type. Upload PDF, DOCX, PNG, JPG or JPEG.")
 
 def score_job(cv_text, job):
     cv_skills = set(extract_skills(cv_text))
@@ -454,6 +475,81 @@ def render_job(job, score, matched, missing, evidenced):
             st.caption("Match estimates prioritize core role skills and give a small boost when the CV describes practical use of a skill.")
         st.write(job["description"])
         st.caption("Typical tasks: " + job["tasks"])
+
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def fetch_live_jobs():
+    """Fetch current listings from public job-board feeds; links always point to the source posting."""
+    collected = []
+    errors = []
+    try:
+        response = requests.get("https://remotive.com/api/remote-jobs", timeout=12, headers={"User-Agent": "CareerMatchAI/1.0"})
+        response.raise_for_status()
+        for item in response.json().get("jobs", []):
+            collected.append({
+                "title": item.get("title", ""),
+                "company": item.get("company_name", "Company not listed"),
+                "location": item.get("candidate_required_location", "Remote"),
+                "description": re.sub(r"\\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", item.get("description", "")))),
+                "url": item.get("url", ""),
+                "source": "Remotive",
+                "date": item.get("publication_date", ""),
+                "tags": item.get("tags", []) or []
+            })
+    except Exception as exc:
+        errors.append("Remotive: " + str(exc))
+    try:
+        response = requests.get("https://www.arbeitnow.com/api/job-board-api", timeout=12, headers={"User-Agent": "CareerMatchAI/1.0"})
+        response.raise_for_status()
+        for item in response.json().get("data", []):
+            collected.append({
+                "title": item.get("title", ""),
+                "company": item.get("company_name", "Company not listed"),
+                "location": item.get("location", "Not specified"),
+                "description": re.sub(r"\\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", item.get("description", "")))),
+                "url": item.get("url", ""),
+                "source": "Arbeitnow",
+                "date": item.get("created_at", ""),
+                "tags": item.get("tags", []) or []
+            })
+    except Exception as exc:
+        errors.append("Arbeitnow: " + str(exc))
+    return collected, errors
+
+
+def score_live_job(cv_text, live_job):
+    job_text = " ".join([
+        live_job.get("title", ""),
+        live_job.get("description", ""),
+        " ".join(live_job.get("tags", []))
+    ])
+    job_skills = set(extract_skills(job_text))
+    cv_skills = set(extract_skills(cv_text))
+    matched = sorted(cv_skills.intersection(job_skills))
+    if job_skills:
+        score = round(100 * len(matched) / len(job_skills), 1)
+    else:
+        score = 0.0
+    return score, matched, sorted(job_skills - cv_skills)
+
+
+def render_live_job(live_job, score, matched, missing):
+    with st.container(border=True):
+        left, right = st.columns([5, 1])
+        with left:
+            st.markdown("#### " + (live_job.get("title") or "Job title not provided"))
+            st.caption((live_job.get("company") or "Company not listed") + " · " + (live_job.get("location") or "Location not listed") + " · " + live_job.get("source", "Job board"))
+        with right:
+            st.metric("Skill match", str(score) + "%")
+        st.progress(min(100, max(0, int(score))), text="Estimated overlap with skills detected in the job description")
+        st.write("**Skills matched:** " + (", ".join(matched) if matched else "No matching skills detected from the available description"))
+        if missing:
+            st.write("**Other listed skills to review:** " + ", ".join(missing[:8]))
+        st.caption((live_job.get("description", "")[:420] + "…") if live_job.get("description") else "No description supplied by the source.")
+        if live_job.get("url", "").startswith("https://"):
+            st.link_button("View original job posting", live_job["url"], use_container_width=True)
+        st.caption("Source: " + live_job.get("source", "External job board") + ". Check the employer's page for current status and eligibility.")
 
 with st.sidebar:
     st.markdown("""
@@ -511,29 +607,48 @@ if "cv_text" not in st.session_state:
     st.session_state.cv_text = ""
 if "cv_name" not in st.session_state:
     st.session_state.cv_name = ""
+if "cv_fingerprint" not in st.session_state:
+    st.session_state.cv_fingerprint = ""
+if "cv_processed" not in st.session_state:
+    st.session_state.cv_processed = False
 if "saved_jobs" not in st.session_state:
     st.session_state.saved_jobs = []
 
 def cv_uploader():
-    uploaded = st.file_uploader("Upload your CV", type=["pdf","docx","png","jpg","jpeg"], key="cv_upload", help="PDF, Word DOCX, PNG or JPG. Clear images work best for OCR.")
+    # Separate stable widget keys prevent the two pages from competing for uploader state.
+    upload_key = "cv_upload_analyzer" if page == "CV Analyzer" else "cv_upload_find_jobs"
+    uploaded = st.file_uploader(
+        "Choose your CV file",
+        type=["pdf", "docx", "png", "jpg", "jpeg"],
+        key=upload_key,
+        help="Supported: PDF, Word DOCX, PNG and JPG. Maximum recommended size: 10 MB."
+    )
     if uploaded is not None:
-        try:
-            extracted = extract_cv(uploaded)
-            if extracted:
-                st.session_state.cv_text = extracted
-                st.session_state.cv_name = uploaded.name
-                st.success("Read CV: " + uploaded.name)
-            else:
-                st.warning("No readable text found. Try a text-based PDF or a clearer image.")
-        except Exception as exc:
-            st.error("Could not read this file: " + str(exc))
+        raw = uploaded.getvalue()
+        fingerprint = hashlib.sha256(raw).hexdigest()
+        if fingerprint != st.session_state.get("cv_fingerprint"):
+            try:
+                with st.spinner("Reading your CV…"):
+                    extracted = extract_cv(uploaded)
+                if len(extracted.strip()) < 25:
+                    st.warning("The file was uploaded, but very little readable text was found. Try a clearer scan or a text-based PDF/DOCX.")
+                else:
+                    st.session_state.cv_text = extracted
+                    st.session_state.cv_name = uploaded.name
+                    st.session_state.cv_fingerprint = fingerprint
+                    st.session_state.cv_processed = True
+                    st.success("CV uploaded and analyzed successfully on this attempt: " + uploaded.name)
+            except Exception as exc:
+                st.error("We received the file but could not extract its text. " + str(exc))
     if st.session_state.cv_text:
-        st.caption("Active CV: " + st.session_state.cv_name)
+        st.success("Active CV: " + st.session_state.cv_name)
         with st.expander("Preview extracted CV text"):
             st.text(st.session_state.cv_text[:10000])
-        if st.button("Clear uploaded CV"):
+        if st.button("Remove current CV", key="clear_" + upload_key):
             st.session_state.cv_text = ""
             st.session_state.cv_name = ""
+            st.session_state.cv_fingerprint = ""
+            st.session_state.cv_processed = False
             st.rerun()
 
 if page == "Dashboard":
@@ -694,7 +809,43 @@ elif page == "Find Jobs":
         for score, job_item, matched, missing, evidenced in filtered:
             render_job(job_item, score, matched, missing, evidenced)
     else:
-        st.warning("No roles match your search and filters. Try another keyword or broaden your filters.")
+        st.warning("No sample roles match your search and filters. Try another keyword or broaden your filters.")
+
+    st.markdown("## 🌐 Live job opportunities")
+    st.caption("These listings are fetched from external job-board feeds. Availability, location and eligibility can change; open the original posting to confirm.")
+    if st.session_state.cv_text:
+        if st.button("Find live jobs matching my CV", type="primary", use_container_width=True):
+            st.session_state["load_live_jobs"] = True
+        if st.session_state.get("load_live_jobs"):
+            with st.spinner("Searching live job feeds…"):
+                live_jobs, feed_errors = fetch_live_jobs()
+            ranked_live = []
+            for live in live_jobs:
+                if not live.get("url", "").startswith("https://"):
+                    continue
+                live_score, live_matched, live_missing = score_live_job(st.session_state.cv_text, live)
+                if live_score > 0:
+                    ranked_live.append((live_score, live, live_matched, live_missing))
+            ranked_live.sort(key=lambda item: item[0], reverse=True)
+            st.caption(str(len(ranked_live)) + " live listings contain at least one skill detected in your CV.")
+            for live_score, live, live_matched, live_missing in ranked_live[:30]:
+                render_live_job(live, live_score, live_matched, live_missing)
+            if not ranked_live:
+                st.info("No matching listings were returned by the connected feeds. Try again later or broaden your CV skill keywords.")
+            if feed_errors:
+                st.warning("Some job feeds could not be reached: " + " | ".join(feed_errors))
+    else:
+        st.info("Upload your CV above to rank live job listings by detected skill overlap.")
+        if st.button("Browse live remote jobs", use_container_width=True):
+            st.session_state["browse_live_jobs"] = True
+        if st.session_state.get("browse_live_jobs"):
+            live_jobs, feed_errors = fetch_live_jobs()
+            for live in live_jobs[:20]:
+                st.markdown("**" + live.get("title", "Job") + "** — " + live.get("company", "Company not listed") + " · " + live.get("location", "Location not listed"))
+                if live.get("url", "").startswith("https://"):
+                    st.link_button("Open posting", live["url"], key="live_browse_" + hashlib.md5(live["url"].encode()).hexdigest()[:10])
+            if feed_errors:
+                st.warning("Some job feeds could not be reached: " + " | ".join(feed_errors))
 
 elif page == "Saved Jobs":
     st.subheader("Your saved roles")
@@ -920,4 +1071,4 @@ elif page == "About":
     st.write("CareerMatch AI is a student prototype for CV text extraction, skill identification and sample-job discovery.")
     st.markdown("**Included features**")
     st.write("- PDF, DOCX and image CV uploads\n- OCR for image-based CVs\n- CV skill extraction and preview\n- Thirty sample roles across seven career areas\n- Ranked job suggestions and role-by-role skill gaps\n- Navigation sidebar and logout")
-    st.warning("The job catalogue is illustrative sample data, not live vacancies. Scores are estimates based on weighted skill coverage and nearby practical-evidence phrases. They use a limited skill vocabulary and are not semantic AI assessments, hiring probabilities or guarantees. Review every role and requirement yourself.")
+    st.warning("The curated catalogue is illustrative sample data; the Live Job Opportunities section fetches external postings and links to their original source pages. Sample-role scores are estimates based on weighted skill coverage and practical-evidence phrases. Live-job scores are skill overlap estimates from the text returned by the job source. They use a limited skill vocabulary and are not semantic AI assessments, hiring probabilities or guarantees. Review every role and requirement yourself.")
