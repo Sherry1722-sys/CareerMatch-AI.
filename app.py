@@ -33,10 +33,22 @@ if not st.session_state.authenticated:
     st.stop()
 
 SKILL_ALIASES = {
-    "js": "javascript", "nodejs": "node.js", "sklearn": "scikit-learn",
-    "ml": "machine learning", "powerbi": "power bi", "restful api": "rest api",
-    "natural language processing": "nlp", "github": "git/github",
-    "html5": "html", "css3": "css", "c++": "cplusplus", "c#": "csharp"
+    # Common abbreviations and alternate spellings found in student CVs.
+    "js": "javascript", "ecmascript": "javascript",
+    "nodejs": "node.js", "node js": "node.js",
+    "sklearn": "scikit-learn", "scikit learn": "scikit-learn",
+    "ml": "machine learning", "machine-learning": "machine learning",
+    "dl": "deep learning", "deep-learning": "deep learning",
+    "powerbi": "power bi", "power-bi": "power bi",
+    "restful api": "rest api", "restful apis": "rest api",
+    "natural language processing": "nlp",
+    "github": "git/github", "git": "git/github", "version control": "git/github",
+    "html5": "html", "css3": "css",
+    "postgres": "postgresql", "mongo": "mongodb",
+    "tensorflow keras": "tensorflow", "pytorch framework": "pytorch",
+    "user interface design": "ui/ux", "user experience": "ui/ux",
+    "problem-solving": "problem solving",
+    "c++": "cplusplus", "c#": "csharp"
 }
 SKILLS = [
     "python", "java", "javascript", "typescript", "sql", "pandas", "numpy",
@@ -71,18 +83,37 @@ def normalize(text):
     text = re.sub(r"[^a-z0-9+#./\s-]", " ", text)
     return re.sub(r"\s+", " ", text).strip()
 
+def skill_pattern(skill):
+    # Match complete skill phrases, not accidental fragments inside other words.
+    escaped = re.escape(skill.lower()).replace(r"\ ", r"\s+")
+    return re.compile(r"(?<![a-z0-9])" + escaped + r"(?![a-z0-9])", re.I)
+
 def extract_skills(text):
     clean = normalize(text)
     found = set()
     for skill in SKILLS:
-        pattern = r"(?<![a-z0-9])" + re.escape(skill) + r"(?![a-z0-9])"
-        if re.search(pattern, clean):
+        if skill_pattern(skill).search(clean):
             found.add(skill)
     for alias, canonical in SKILL_ALIASES.items():
-        pattern = r"(?<![a-z0-9])" + re.escape(alias) + r"(?![a-z0-9])"
-        if re.search(pattern, clean):
+        if skill_pattern(alias).search(clean):
             found.add(canonical)
     return sorted(found)
+
+def skill_has_evidence(cv_text, skill):
+    # A skill receives stronger evidence when it appears near an action or project term.
+    action_terms = (
+        "built", "developed", "created", "implemented", "designed", "trained",
+        "analyzed", "analysed", "deployed", "automated", "tested", "used",
+        "worked with", "project", "experience", "internship", "integrated",
+        "managed", "maintained", "programmed", "contributed"
+    )
+    sentences = re.split(r"[\\n.!?;]+", cv_text.lower())
+    pattern = skill_pattern(skill)
+    for sentence in sentences:
+        if pattern.search(normalize(sentence)):
+            if any(term in sentence for term in action_terms):
+                return True
+    return False
 
 def extract_cv(uploaded):
     raw = uploaded.getvalue()
@@ -102,19 +133,26 @@ def extract_cv(uploaded):
 
 def score_job(cv_text, job):
     cv_skills = set(extract_skills(cv_text))
-    required = set(job["skills"])
-    matched = sorted(cv_skills & required)
-    missing = sorted(required - cv_skills)
-    coverage = len(matched) / len(required) if required else 0
-    # Skill coverage is the primary, explainable signal; keyword overlap adds a small text signal.
-    cv_words = set(re.findall(r"[a-z0-9+#.]+", normalize(cv_text)))
-    job_words = set(re.findall(r"[a-z0-9+#.]+", normalize(job["description"] + " " + " ".join(job["skills"]))))
-    useful_words = {w for w in job_words if len(w) > 2}
-    overlap = len(cv_words & useful_words) / len(useful_words) if useful_words else 0
-    score = min(100, round(100 * (0.85 * coverage + 0.15 * overlap), 1))
-    return score, matched, missing, sorted(cv_skills)
+    required = list(dict.fromkeys(job["skills"]))
+    matched = sorted(cv_skills.intersection(required))
+    missing = sorted(set(required) - cv_skills)
 
-def render_job(job, score, matched, missing):
+    # The first three role skills are treated as core requirements; the rest are supporting skills.
+    weights = {skill: (2.0 if index < 3 else 1.0) for index, skill in enumerate(required)}
+    total_weight = sum(weights.values()) or 1.0
+    matched_weight = sum(weights[skill] for skill in matched)
+    weighted_coverage = matched_weight / total_weight
+
+    # CVs that describe projects or practical use provide stronger evidence than keyword-only mentions.
+    evidenced = [skill for skill in matched if skill_has_evidence(cv_text, skill)]
+    evidence_weight = sum(weights[skill] for skill in evidenced)
+    evidence_coverage = evidence_weight / total_weight
+
+    # Transparent estimate: 90% weighted skill coverage + 10% practical-evidence signal.
+    score = round(100 * (0.90 * weighted_coverage + 0.10 * evidence_coverage), 1)
+    return score, matched, missing, sorted(cv_skills), evidenced
+
+def render_job(job, score, matched, missing, evidenced):
     with st.container(border=True):
         top, save_col = st.columns([5, 1])
         with top:
@@ -135,6 +173,8 @@ def render_job(job, score, matched, missing):
             st.progress(int(score), text="Estimated skill alignment")
             st.write("**Skills matched:** " + (", ".join(matched) if matched else "None detected yet"))
             st.write("**Skills to build:** " + (", ".join(missing) if missing else "No listed skill gaps"))
+            st.write("**Practical evidence found:** " + (", ".join(evidenced) if evidenced else "No project/action evidence detected yet"))
+            st.caption("Match estimates prioritize core role skills and give a small boost when the CV describes practical use of a skill.")
         st.write(job["description"])
         st.caption("Typical tasks: " + job["tasks"])
 
@@ -304,11 +344,11 @@ elif page == "Find Jobs":
         ranked = []
         for job_item in JOBS:
             result = score_job(st.session_state.cv_text, job_item)
-            ranked.append((result[0], job_item, result[1], result[2]))
+            ranked.append((result[0], job_item, result[1], result[2], result[4]))
         ranked.sort(key=lambda item: item[0], reverse=True)
     else:
         st.info("You can browse all sample roles without uploading a CV. Upload one to activate personalized match scores and skill-gap insights.")
-        ranked = [(None, job_item, [], []) for job_item in JOBS]
+        ranked = [(None, job_item, [], [], []) for job_item in JOBS]
 
     st.markdown("### 🔎 Advanced job search")
     filter_a, filter_b, filter_c = st.columns([2, 1, 1])
@@ -338,8 +378,8 @@ elif page == "Find Jobs":
     st.markdown("### Recommended roles" if st.session_state.cv_text else "### Explore available sample roles")
     st.caption(str(len(filtered)) + " of " + str(len(JOBS)) + " sample roles shown.")
     if filtered:
-        for score, job_item, matched, missing in filtered:
-            render_job(job_item, score, matched, missing)
+        for score, job_item, matched, missing, evidenced in filtered:
+            render_job(job_item, score, matched, missing, evidenced)
     else:
         st.warning("No roles match your search and filters. Try another keyword or broaden your filters.")
 
@@ -474,13 +514,15 @@ elif page == "CV Analyzer":
         st.markdown("### Role-by-role comparison")
         selected = st.selectbox("Choose a sample role", [j["title"] for j in JOBS])
         chosen = next(j for j in JOBS if j["title"] == selected)
-        score, matched, missing, _ = score_job(st.session_state.cv_text, chosen)
+        score, matched, missing, _, evidenced = score_job(st.session_state.cv_text, chosen)
         st.metric("Estimated skill fit", str(score) + "%")
         left, right = st.columns(2)
         left.markdown("**Matched requirements**")
         left.write(", ".join(matched) if matched else "No matching listed skills detected.")
         right.markdown("**Potential skill gaps**")
         right.write(", ".join(missing) if missing else "All listed skills detected.")
+        st.markdown("**Practical evidence found**")
+        st.write(", ".join(evidenced) if evidenced else "No project/action evidence detected yet.")
         st.caption("A missing skill means it was not detected in the uploaded text; it does not prove you lack that skill.")
     else:
         st.write("Upload your CV to inspect extracted skills and compare it with a sample job.")
@@ -565,4 +607,4 @@ elif page == "About":
     st.write("CareerMatch AI is a student prototype for CV text extraction, skill identification and sample-job discovery.")
     st.markdown("**Included features**")
     st.write("- PDF, DOCX and image CV uploads\n- OCR for image-based CVs\n- CV skill extraction and preview\n- Twelve sample roles across seven career areas\n- Ranked job suggestions and role-by-role skill gaps\n- Navigation sidebar and logout")
-    st.warning("The job catalogue is illustrative sample data, not live vacancies. Scores are estimates based on text and a limited skill vocabulary. They are not hiring probabilities or guarantees. Review every role and requirement yourself.")
+    st.warning("The job catalogue is illustrative sample data, not live vacancies. Scores are estimates based on weighted skill coverage and nearby practical-evidence phrases. They use a limited skill vocabulary and are not semantic AI assessments, hiring probabilities or guarantees. Review every role and requirement yourself.")
