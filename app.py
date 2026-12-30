@@ -107,7 +107,7 @@ def skill_has_evidence(cv_text, skill):
         "worked with", "project", "experience", "internship", "integrated",
         "managed", "maintained", "programmed", "contributed"
     )
-    sentences = re.split(r"[\\n.!?;]+", cv_text.lower())
+    sentences = re.split(r"[\n.!?;]+", cv_text.lower())
     pattern = skill_pattern(skill)
     for sentence in sentences:
         if pattern.search(normalize(sentence)):
