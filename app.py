@@ -440,7 +440,7 @@ with st.sidebar:
     st.markdown('<div class="cm-sidebar-section cm-sidebar-preferences">PREFERENCES</div>', unsafe_allow_html=True)
     coach_language = st.selectbox("Coach language", ["English", "Urdu", "Pashto"], key="coach_language")
     signed_in_label = "Google account" if google_signed_in else "Demo session"
-    signed_in_detail = st.user.get("email", "Signed in successfully") if google_signed_in else "Signed in successfully"
+    signed_in_detail = getattr(st.user, "email", "Signed in successfully") if google_signed_in else "Signed in successfully"
     st.markdown(
         '<div class="cm-sidebar-session"><span class="cm-session-dot"></span><span><b>'
         + signed_in_label + '</b><small>' + str(signed_in_detail) + '</small></span></div>',
