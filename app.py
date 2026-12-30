@@ -10,6 +10,116 @@ import pytesseract
 
 st.set_page_config(page_title="CareerMatch AI", page_icon="🧭", layout="wide")
 
+st.markdown("""
+<style>
+:root {
+    --cm-navy: #10243a;
+    --cm-teal: #087e83;
+    --cm-mint: #8ef0dc;
+}
+[data-testid="stAppViewContainer"] {
+    background:
+      radial-gradient(ellipse at 88% 0%, rgba(8,126,131,.075), transparent 34%),
+      var(--background-color);
+}
+.block-container {
+    max-width: 1240px;
+    padding-top: 2rem;
+    padding-bottom: 3rem;
+}
+[data-testid="stHeader"] {
+    background: rgba(0,0,0,0);
+}
+h1, h2, h3 {
+    letter-spacing: -.025em;
+}
+h1 { font-weight: 760 !important; }
+h2, h3 { font-weight: 680 !important; }
+p, li, label { line-height: 1.58; }
+[data-testid="stSidebar"] {
+    border-right: 1px solid rgba(128,128,128,.18);
+    background: linear-gradient(180deg, rgba(16,36,58,.045), rgba(8,126,131,.035));
+}
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] h1 {
+    font-size: 1.35rem;
+    letter-spacing: -.035em;
+}
+[data-testid="stSidebar"] [data-testid="stRadio"] label {
+    border-radius: 10px;
+    padding: .18rem .3rem;
+}
+.stButton > button, .stFormSubmitButton > button {
+    border-radius: 10px;
+    min-height: 2.65rem;
+    font-weight: 650;
+    transition: transform .15s ease, box-shadow .15s ease;
+}
+.stButton > button:hover, .stFormSubmitButton > button:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 5px 16px rgba(8,50,70,.12);
+}
+[data-testid="stTextInput"] input, [data-testid="stSelectbox"] [data-baseweb="select"],
+[data-testid="stFileUploader"] section {
+    border-radius: 10px;
+}
+[data-testid="stMetric"] {
+    border: 1px solid rgba(128,128,128,.20);
+    border-radius: 14px;
+    padding: .9rem 1rem;
+    background: rgba(128,128,128,.035);
+}
+[data-testid="stMetricLabel"] {
+    font-weight: 600;
+}
+[data-testid="stVerticalBlockBorderWrapper"] {
+    border-radius: 15px;
+}
+[data-testid="stAlert"] {
+    border-radius: 12px;
+}
+[data-testid="stForm"] {
+    border: 1px solid rgba(128,128,128,.22);
+    border-radius: 16px;
+    padding: 1.2rem;
+    background: rgba(128,128,128,.035);
+}
+.cm-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: .8rem 1.05rem;
+    margin: 0 0 1.35rem 0;
+    border: 1px solid rgba(128,128,128,.20);
+    border-radius: 14px;
+    background: linear-gradient(110deg, rgba(16,36,58,.055), rgba(8,126,131,.065));
+}
+.cm-brand {
+    color: var(--text-color);
+    font-size: 1.02rem;
+    font-weight: 760;
+    letter-spacing: -.02em;
+}
+.cm-brand span { color: #0b9b91; }
+.cm-topbar-note {
+    color: var(--text-color);
+    opacity: .68;
+    font-size: .82rem;
+}
+.cm-page-intro {
+    margin: 0 0 1rem 0;
+    color: var(--text-color);
+    opacity: .72;
+    font-size: .94rem;
+}
+@media (max-width: 640px) {
+    .block-container { padding: 1rem .85rem 2rem .85rem; }
+    .cm-topbar { align-items: flex-start; flex-direction: column; gap: .2rem; }
+    [data-testid="stMetric"] { padding: .7rem; }
+}
+</style>
+""", unsafe_allow_html=True)
+
 DEMO_USERNAME = "shery"
 DEMO_PASSWORD = "shery111"
 
@@ -188,9 +298,14 @@ with st.sidebar:
         st.session_state.authenticated = False
         st.rerun()
 
-st.title("CareerMatch AI")
-st.caption("Your CV-powered career discovery workspace")
-st.info("Upload a CV to discover relevant sample roles. This is a learning prototype, not a hiring decision tool. Use a sample CV and avoid uploading sensitive personal details.")
+st.markdown("""
+<div class="cm-topbar">
+  <div class="cm-brand">🧭 CareerMatch <span>AI</span></div>
+  <div class="cm-topbar-note">CV insights · Career discovery · Skill development</div>
+</div>
+""", unsafe_allow_html=True)
+st.caption("A smarter workspace to explore career directions and understand how your skills align with sample roles.")
+st.caption("Privacy note: use a sample CV and avoid uploading sensitive personal details. This is a learning prototype, not a hiring decision tool.")
 
 # CV uploads are available inside the CV Analyzer and Find Jobs pages.
 
@@ -224,8 +339,8 @@ def cv_uploader():
             st.rerun()
 
 if page == "Dashboard":
-    st.subheader("Welcome to your career workspace")
-    st.write("Discover career opportunities, understand your strengths, and build a practical plan for your next step.")
+    st.subheader("Your career workspace")
+    st.markdown('<div class="cm-page-intro">A clear view of your profile, saved roles and next steps.</div>', unsafe_allow_html=True)
     st.markdown("""
     <style>
     .cm-hero {
@@ -331,8 +446,8 @@ if page == "Dashboard":
     st.caption("CareerMatch AI is a learning prototype. Job roles are illustrative sample data, not live vacancies, and matching scores are estimates rather than hiring probabilities.")
 
 elif page == "Find Jobs":
-    st.subheader("Find jobs that fit your goals")
-    st.write("Explore the sample job catalogue, search by title or skill, and narrow results using the filters below.")
+    st.subheader("Explore career opportunities")
+    st.markdown('<div class="cm-page-intro">Search sample roles, compare required skills and shortlist opportunities that match your interests.</div>', unsafe_allow_html=True)
     with st.container(border=True):
         st.markdown("### 📄 Add your CV for personalized matching")
         cv_uploader()
@@ -384,8 +499,8 @@ elif page == "Find Jobs":
         st.warning("No roles match your search and filters. Try another keyword or broaden your filters.")
 
 elif page == "Saved Jobs":
-    st.subheader("★ Your saved roles")
-    st.write("Keep a shortlist of sample roles you want to explore or prepare for.")
+    st.subheader("Your saved roles")
+    st.markdown('<div class="cm-page-intro">A personal shortlist of roles you want to explore or prepare for.</div>', unsafe_allow_html=True)
     if not st.session_state.saved_jobs:
         st.info("You have not saved any roles yet. Open Find Jobs and select ☆ Save on a role.")
     else:
