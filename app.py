@@ -37,8 +37,19 @@ h1 { font-weight: 760 !important; }
 h2, h3 { font-weight: 680 !important; }
 p, li, label { line-height: 1.58; }
 [data-testid="stSidebar"] {
-    border-right: 1px solid rgba(128,128,128,.18);
-    background: linear-gradient(180deg, rgba(16,36,58,.045), rgba(8,126,131,.035));
+    border-right: 1px solid #29485b !important;
+    background: #10243a !important;
+}
+[data-testid="stSidebar"] > div:first-child {
+    background: #10243a !important;
+}
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"],
+[data-testid="stSidebar"] [data-testid="stWidgetLabel"],
+[data-testid="stSidebar"] label,
+[data-testid="stSidebar"] p,
+[data-testid="stSidebar"] small,
+[data-testid="stSidebar"] b {
+    color: #f2f7fb;
 }
 [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] h1 {
     font-size: 1.35rem;
@@ -101,10 +112,11 @@ p, li, label { line-height: 1.58; }
     align-items: center;
     padding: .35rem .8rem;
     margin: .12rem 0;
-    border: 1px solid rgba(100,120,140,.22);
+    border: 1px solid #365268;
     border-radius: 12px;
-    background: rgba(128,145,160,.13);
-    box-shadow: 0 2px 7px rgba(10,35,55,.045);
+    background: #20384b !important;
+    color: #f5f8fb !important;
+    box-shadow: 0 3px 9px rgba(0,0,0,.18);
     transition: background .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease;
 }
 [data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label p {
@@ -112,14 +124,14 @@ p, li, label { line-height: 1.58; }
     letter-spacing: .005em;
 }
 [data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label:hover {
-    background: rgba(8,126,131,.18);
-    border-color: rgba(8,126,131,.42);
+    background: #2a5265 !important;
+    border-color: #4c8994;
     transform: translateX(2px);
     box-shadow: 0 4px 12px rgba(8,75,88,.10);
 }
 [data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) {
-    background: linear-gradient(105deg, #087e83 0%, #126477 100%);
-    border-color: #087e83;
+    background: #087e83 !important;
+    border-color: #36b8ad;
     box-shadow: 0 5px 14px rgba(8,75,88,.20);
 }
 [data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) p {
@@ -138,7 +150,7 @@ p, li, label { line-height: 1.58; }
     padding: .75rem .8rem;
     border: 1px solid rgba(128,128,128,.20);
     border-radius: 12px;
-    background: rgba(128,128,128,.045);
+    background: #1b3448 !important;
 }
 .cm-session-dot {
     width: 9px;
