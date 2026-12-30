@@ -44,6 +44,106 @@ p, li, label { line-height: 1.58; }
     font-size: 1.35rem;
     letter-spacing: -.035em;
 }
+.cm-sidebar-brand {
+    display: flex;
+    align-items: center;
+    gap: .8rem;
+    padding: .65rem .15rem 1.25rem .15rem;
+    margin-bottom: .7rem;
+    border-bottom: 1px solid rgba(128,128,128,.20);
+}
+.cm-sidebar-mark {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    border-radius: 13px;
+    color: #fff;
+    font-size: 1.25rem;
+    background: linear-gradient(135deg, #10243a, #087e83);
+    box-shadow: 0 5px 14px rgba(8,75,88,.20);
+}
+.cm-sidebar-name {
+    color: var(--text-color);
+    font-size: 1.08rem;
+    font-weight: 780;
+    letter-spacing: -.035em;
+    line-height: 1.2;
+}
+.cm-sidebar-name span { color: #0b9b91; }
+.cm-sidebar-subtitle {
+    margin-top: .24rem;
+    color: var(--text-color);
+    opacity: .58;
+    font-size: .59rem;
+    font-weight: 750;
+    letter-spacing: .13em;
+}
+.cm-sidebar-section {
+    margin: .95rem 0 .45rem .2rem;
+    color: var(--text-color);
+    opacity: .55;
+    font-size: .66rem;
+    font-weight: 800;
+    letter-spacing: .13em;
+}
+.cm-sidebar-preferences { margin-top: 1.35rem; }
+[data-testid="stSidebar"] [data-testid="stRadio"] > label {
+    display: none;
+}
+[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] {
+    gap: .28rem;
+}
+[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label {
+    min-height: 2.75rem;
+    display: flex;
+    align-items: center;
+    padding: .28rem .7rem;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    transition: background .15s ease, border-color .15s ease;
+}
+[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label:hover {
+    background: rgba(8,126,131,.08);
+    border-color: rgba(8,126,131,.14);
+}
+[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) {
+    background: linear-gradient(100deg, rgba(8,126,131,.15), rgba(8,126,131,.06));
+    border-color: rgba(8,126,131,.22);
+}
+[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) p {
+    color: #07847f;
+    font-weight: 750;
+}
+.cm-sidebar-session {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    margin: 1.1rem 0 .7rem 0;
+    padding: .75rem .8rem;
+    border: 1px solid rgba(128,128,128,.20);
+    border-radius: 12px;
+    background: rgba(128,128,128,.045);
+}
+.cm-session-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #18a879;
+    box-shadow: 0 0 0 4px rgba(24,168,121,.12);
+}
+.cm-sidebar-session b {
+    display: block;
+    font-size: .82rem;
+    line-height: 1.25;
+}
+.cm-sidebar-session small {
+    display: block;
+    margin-top: .15rem;
+    opacity: .62;
+    font-size: .7rem;
+}
 [data-testid="stSidebar"] [data-testid="stRadio"] label {
     border-radius: 10px;
     padding: .18rem .3rem;
@@ -289,12 +389,35 @@ def render_job(job, score, matched, missing, evidenced):
         st.caption("Typical tasks: " + job["tasks"])
 
 with st.sidebar:
-    st.title("🧭 CareerMatch AI")
-    page = st.radio("Navigation", ["Dashboard", "Find Jobs", "Saved Jobs", "CV Analyzer", "AI Career Coach", "Skills Guide", "About"], index=0)
+    st.markdown("""
+    <div class="cm-sidebar-brand">
+      <div class="cm-sidebar-mark">🧭</div>
+      <div>
+        <div class="cm-sidebar-name">CareerMatch <span>AI</span></div>
+        <div class="cm-sidebar-subtitle">YOUR CAREER WORKSPACE</div>
+      </div>
+    </div>
+    """, unsafe_allow_html=True)
+    st.markdown('<div class="cm-sidebar-section">WORKSPACE</div>', unsafe_allow_html=True)
+    page = st.radio(
+        "Main menu",
+        ["Dashboard", "Find Jobs", "Saved Jobs", "CV Analyzer", "AI Career Coach", "Skills Guide", "About"],
+        index=0,
+        label_visibility="collapsed",
+        format_func=lambda item: {
+            "Dashboard": "⌂   Dashboard",
+            "Find Jobs": "⌕   Find Jobs",
+            "Saved Jobs": "☆   Saved Jobs",
+            "CV Analyzer": "▤   CV Analyzer",
+            "AI Career Coach": "✧   AI Career Coach",
+            "Skills Guide": "◈   Skills Guide",
+            "About": "ⓘ   About"
+        }[item]
+    )
+    st.markdown('<div class="cm-sidebar-section cm-sidebar-preferences">PREFERENCES</div>', unsafe_allow_html=True)
     coach_language = st.selectbox("Coach language", ["English", "Urdu", "Pashto"], key="coach_language")
-    st.divider()
-    st.success("Demo session active")
-    if st.button("Log out", use_container_width=True):
+    st.markdown('<div class="cm-sidebar-session"><span class="cm-session-dot"></span><span><b>Demo session</b><small>Signed in successfully</small></span></div>', unsafe_allow_html=True)
+    if st.button("↪  Log out", use_container_width=True):
         st.session_state.authenticated = False
         st.rerun()
 
