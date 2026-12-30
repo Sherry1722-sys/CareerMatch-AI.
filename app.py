@@ -1037,6 +1037,9 @@ elif page == "AI Career Coach":
         or st.secrets.get("openai", {}).get("api_key", "")
         or os.getenv("OPENAI_API_KEY", "")
     )
+    # Remove accidental whitespace/newlines copied with the secret.
+    if isinstance(api_key, str):
+        api_key = api_key.strip()
     if "coach_messages" not in st.session_state:
         st.session_state.coach_messages = []
 
