@@ -96,25 +96,39 @@ p, li, label { line-height: 1.58; }
     gap: .28rem;
 }
 [data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label {
-    min-height: 2.75rem;
+    min-height: 2.85rem;
     display: flex;
     align-items: center;
-    padding: .28rem .7rem;
-    border: 1px solid transparent;
-    border-radius: 10px;
-    transition: background .15s ease, border-color .15s ease;
+    padding: .35rem .8rem;
+    margin: .12rem 0;
+    border: 1px solid rgba(100,120,140,.22);
+    border-radius: 12px;
+    background: rgba(128,145,160,.13);
+    box-shadow: 0 2px 7px rgba(10,35,55,.045);
+    transition: background .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label p {
+    font-weight: 620;
+    letter-spacing: .005em;
 }
 [data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label:hover {
-    background: rgba(8,126,131,.08);
-    border-color: rgba(8,126,131,.14);
+    background: rgba(8,126,131,.18);
+    border-color: rgba(8,126,131,.42);
+    transform: translateX(2px);
+    box-shadow: 0 4px 12px rgba(8,75,88,.10);
 }
 [data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) {
-    background: linear-gradient(100deg, rgba(8,126,131,.15), rgba(8,126,131,.06));
-    border-color: rgba(8,126,131,.22);
+    background: linear-gradient(105deg, #087e83 0%, #126477 100%);
+    border-color: #087e83;
+    box-shadow: 0 5px 14px rgba(8,75,88,.20);
 }
 [data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) p {
-    color: #07847f;
-    font-weight: 750;
+    color: #ffffff !important;
+    font-weight: 760;
+}
+[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) svg {
+    color: #ffffff !important;
+    fill: currentColor;
 }
 .cm-sidebar-session {
     display: flex;
