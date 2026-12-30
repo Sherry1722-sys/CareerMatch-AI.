@@ -495,7 +495,8 @@ def fetch_live_jobs():
                 "url": item.get("url", ""),
                 "source": "Remotive",
                 "date": item.get("publication_date", ""),
-                "tags": item.get("tags", []) or []
+                "tags": item.get("tags", []) or [],
+                "remote": True
             })
     except Exception as exc:
         errors.append("Remotive: " + str(exc))
@@ -511,7 +512,8 @@ def fetch_live_jobs():
                 "url": item.get("url", ""),
                 "source": "Arbeitnow",
                 "date": item.get("created_at", ""),
-                "tags": item.get("tags", []) or []
+                "tags": item.get("tags", []) or [],
+                "remote": bool(item.get("remote", False))
             })
     except Exception as exc:
         errors.append("Arbeitnow: " + str(exc))
@@ -644,12 +646,14 @@ def cv_uploader():
         st.success("Active CV: " + st.session_state.cv_name)
         with st.expander("Preview extracted CV text"):
             st.text(st.session_state.cv_text[:10000])
-        if st.button("Remove current CV", key="clear_" + upload_key):
+        def clear_current_cv(key):
             st.session_state.cv_text = ""
             st.session_state.cv_name = ""
             st.session_state.cv_fingerprint = ""
             st.session_state.cv_processed = False
-            st.rerun()
+            st.session_state[key] = None
+
+        st.button("Remove current CV", key="clear_" + upload_key, on_click=clear_current_cv, args=(upload_key,))
 
 if page == "Dashboard":
     st.subheader("Your career workspace")
@@ -819,9 +823,18 @@ elif page == "Find Jobs":
         if st.session_state.get("load_live_jobs"):
             with st.spinner("Searching live job feeds…"):
                 live_jobs, feed_errors = fetch_live_jobs()
+            location_scope = st.selectbox(
+                "Live job location",
+                ["Remote or Pakistan", "All locations"],
+                key="live_job_location_scope"
+            )
             ranked_live = []
             for live in live_jobs:
                 if not live.get("url", "").startswith("https://"):
+                    continue
+                loc_text = (live.get("location") or "").lower()
+                is_remote_or_pakistan = live.get("remote", False) or any(term in loc_text for term in ("pakistan", "worldwide", "anywhere", "all countries"))
+                if location_scope == "Remote or Pakistan" and not is_remote_or_pakistan:
                     continue
                 live_score, live_matched, live_missing = score_live_job(st.session_state.cv_text, live)
                 if live_score > 0:
