@@ -988,6 +988,16 @@ elif page == "CV Analyzer":
             st.write("**Detected skills:** " + ", ".join(skills))
         else:
             st.warning("No skills from the prototype vocabulary were detected. Check the preview to confirm that text was extracted correctly.")
+        st.markdown("### ⭐ Your best-fit job recommendations")
+        st.caption("Ranked using detected CV skills, role requirements and practical project/work evidence.")
+        recommendations = []
+        for role in JOBS:
+            result = score_job(st.session_state.cv_text, role)
+            recommendations.append((result[0], role, result[1], result[2], result[4]))
+        recommendations.sort(key=lambda item: item[0], reverse=True)
+        for rec_score, rec_job, rec_matched, rec_missing, rec_evidenced in recommendations[:5]:
+            render_job(rec_job, rec_score, rec_matched, rec_missing, rec_evidenced)
+
         st.markdown("### Role-by-role comparison")
         selected = st.selectbox("Choose a sample role", [j["title"] for j in JOBS])
         chosen = next(j for j in JOBS if j["title"] == selected)
